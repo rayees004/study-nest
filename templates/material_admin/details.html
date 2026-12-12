@@ -39,9 +39,9 @@
   <article class="provider-stat">
     <span class="stat-icon">▣</span>
     <div>
-      <p>Payouts You Handled</p>
-      <strong>₹{{ handled_payouts.paid_total|floatformat:0 }}</strong>
-      <small>{{ handled_payouts.paid_count }} completed of {{ handled_payouts.total_count }} payouts</small>
+      <p>Commission Credits Earned</p>
+      <strong>₹{{ admin_commission_total|floatformat:0 }}</strong>
+      <small>Payouts settled: ₹{{ handled_payouts.paid_total|floatformat:0 }} ({{ handled_payouts.paid_count }})</small>
     </div>
   </article>
 </section>
@@ -152,6 +152,45 @@
   {% else %}
     <div class="provider-material-empty">
       <p>No providers have been added by you yet.</p>
+    </div>
+  {% endif %}
+</section>
+
+<section class="provider-panel admin-section-panel">
+  <div class="provider-panel-heading">
+    <h2><span>₹</span>On-Time Admin Commission Credits</h2>
+    <span class="provider-period">Total credited: ₹{{ admin_commission_total|floatformat:2 }}</span>
+  </div>
+  {% if admin_commission_credits %}
+    <div class="provider-material-table-wrap">
+      <table class="provider-material-table admin-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Order</th>
+            <th>Material</th>
+            <th>Buyer &amp; Method</th>
+            <th>Sale Price</th>
+            <th>Commission Credited</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for credit in admin_commission_credits %}
+            <tr>
+              <td>{{ credit.created_at|date:"M j, Y H:i" }}</td>
+              <td>#{{ credit.purchase.pk }}</td>
+              <td class="provider-material-name">{{ credit.purchase.material.title }}</td>
+              <td>{{ credit.purchase.student.username }} · <span class="method-pill">{{ credit.purchase.get_payment_method_display }}</span></td>
+              <td>₹{{ credit.purchase.price_at_purchase|floatformat:2 }}</td>
+              <td><strong class="text-income">+₹{{ credit.amount|floatformat:2 }}</strong></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="provider-material-empty">
+      <p>Commission credits will appear automatically here whenever a material from your providers is purchased.</p>
     </div>
   {% endif %}
 </section>

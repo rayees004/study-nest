@@ -1,0 +1,234 @@
+{% extends "material_admin/base.html" %}
+
+{% block title %}My Earnings — Material Admin{% endblock %}
+
+{% block topbar_search %}
+  <form class="provider-search" method="get" action="{% url 'material_admin:my_earnings' %}">
+    <span aria-hidden="true">⌕</span>
+    <label class="sr-only" for="earnings-search">Search earnings</label>
+    <input id="earnings-search" type="search" name="q" value="{{ search_query }}" placeholder="Search by material, provider, buyer, payment ID...">
+    <input type="hidden" name="provider" value="{{ selected_provider }}">
+    <input type="hidden" name="method" value="{{ selected_method }}">
+  </form>
+{% endblock %}
+
+{% block content %}
+<section class="provider-welcome">
+  <div>
+    <h1>My Earnings</h1>
+    <p>Track all commissions and earnings credited to your Material Admin account in real time.</p>
+  </div>
+  <div class="admin-welcome-actions">
+    <a class="provider-add-button" href="{% url 'material_admin:payments' %}">Handle Provider Payments →</a>
+  </div>
+</section>
+
+<section class="provider-stats" aria-label="Material admin earnings statistics">
+  <article class="provider-stat">
+    <span class="stat-icon">₹</span>
+    <div>
+      <p>Total My Earnings</p>
+      <strong>₹{{ summary.total_earnings|floatformat:2 }}</strong>
+      <small>{{ summary.total_count }} credited transactions</small>
+    </div>
+  </article>
+  <article class="provider-stat">
+    <span class="stat-icon">★</span>
+    <div>
+      <p>Commission Credits</p>
+      <strong>₹{{ summary.commission_earnings|floatformat:2 }}</strong>
+      <small>From {{ added_totals.providers_count }} added providers{% if summary.direct_earnings %} · Direct: ₹{{ summary.direct_earnings|floatformat:2 }}{% endif %}</small>
+    </div>
+  </article>
+  <article class="provider-stat">
+    <span class="stat-icon">▦</span>
+    <div>
+      <p>This Month's Earnings</p>
+      <strong>₹{{ summary.month_earnings|floatformat:2 }}</strong>
+      <small>{{ summary.month_count }} credited orders this month</small>
+    </div>
+  </article>
+  <article class="provider-stat">
+    <span class="stat-icon">🛒</span>
+    <div>
+      <p>Provider Sales Volume</p>
+      <strong>₹{{ added_totals.gross_sales|floatformat:2 }}</strong>
+      <small>Providers credited: ₹{{ added_totals.net_income|floatformat:2 }}</small>
+    </div>
+  </article>
+</section>
+
+<section class="provider-content-grid">
+  <article class="provider-panel sales-panel">
+    <div class="provider-panel-heading">
+      <h2><span>▥</span>Weekly Earnings Trend</h2>
+      <span class="provider-period">Last 4 weeks</span>
+    </div>
+    <div class="provider-chart">
+      <div class="chart-y-labels"><span>₹{{ chart_max_revenue|floatformat:0 }}</span><span>₹0</span></div>
+      <svg viewBox="0 0 520 170" role="img" aria-label="Weekly admin earnings for the last four weeks">
+        <defs>
+          <linearGradient id="admin-earnings-fill" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stop-color="#078442" stop-opacity=".2"/>
+            <stop offset="100%" stop-color="#078442" stop-opacity=".01"/>
+          </linearGradient>
+        </defs>
+        <path class="chart-grid-line" d="M25 35H510 M25 82H510 M25 128H510"/>
+        <path d="{{ chart_area_path }}" fill="url(#admin-earnings-fill)"/>
+        <path class="chart-line" d="{{ chart_path }}"/>
+        {% for point in sales_weeks %}
+          <circle class="chart-point" cx="{{ point.x }}" cy="{{ point.y }}" r="4"/>
+          <text class="chart-value" x="{{ point.x }}" y="153" text-anchor="middle">{{ point.label }}</text>
+        {% endfor %}
+      </svg>
+    </div>
+  </article>
+
+  <article class="provider-panel activity-panel">
+    <div class="provider-panel-heading">
+      <h2><span class="heading-spark">▣</span>Earnings by Payment Method</h2>
+      <span class="provider-period">{{ summary.total_count }} credits</span>
+    </div>
+    {% for item in method_breakdown %}
+      <div class="provider-activity">
+        <span class="activity-icon">₹</span>
+        <div>
+          <strong>{{ item.label }}</strong>
+          <small>{{ item.count }} completed purchase{{ item.count|pluralize }}</small>
+        </div>
+        <b>+₹{{ item.amount|floatformat:2 }}</b>
+      </div>
+    {% empty %}
+      <div class="provider-empty-activity"><span>✦</span><p>Earnings by payment method (Card, UPI, QR) will appear here.</p></div>
+    {% endfor %}
+  </article>
+</section>
+
+<section class="provider-panel admin-section-panel">
+  <div class="provider-panel-heading">
+    <h2><span>♧</span>Commission Earnings by Your Added Providers</h2>
+    <span class="provider-period">{{ added_rows|length }} providers</span>
+  </div>
+  {% if added_rows %}
+    <div class="provider-material-table-wrap">
+      <table class="provider-material-table admin-table">
+        <thead>
+          <tr>
+            <th>Provider</th>
+            <th>Commission Rate</th>
+            <th>Completed Orders</th>
+            <th>Gross Material Sales</th>
+            <th>Provider Credited</th>
+            <th>Your Commission Earned</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in added_rows %}
+            <tr>
+              <td>
+                <a class="provider-material-name" href="{% url 'material_admin:provider_detail' row.user.id %}">{{ row.display_name }}</a>
+                <div class="table-subtext">@{{ row.user.username }}{% if row.profile.specialization %} · {{ row.profile.specialization }}{% endif %}</div>
+              </td>
+              <td>{{ row.commission_rate }}%</td>
+              <td>{{ row.sales_count }}</td>
+              <td>₹{{ row.gross_sales|floatformat:2 }}</td>
+              <td>₹{{ row.net_income|floatformat:2 }}</td>
+              <td><strong class="text-income">+₹{{ row.commission_amount|floatformat:2 }}</strong></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="provider-material-empty">
+      <p>No added material providers yet. Add a provider to earn commissions on their material sales.</p>
+    </div>
+  {% endif %}
+</section>
+
+<section class="provider-panel admin-section-panel">
+  <div class="provider-panel-heading">
+    <h2><span>₹</span>Credited Earnings Ledger</h2>
+    <span class="provider-period">Filtered total: ₹{{ filtered_total|floatformat:2 }}</span>
+  </div>
+
+  <form class="provider-material-filters" method="get" action="{% url 'material_admin:my_earnings' %}">
+    <input type="hidden" name="q" value="{{ search_query }}">
+    <label>
+      <span class="sr-only">Filter by provider</span>
+      <select name="provider" aria-label="Filter by provider">
+        <option value="">All your providers</option>
+        {% for provider in providers_list %}
+          <option value="{{ provider.id }}" {% if selected_provider == provider.id|stringformat:"s" %}selected{% endif %}>
+            {{ provider.get_full_name|default:provider.username }} (@{{ provider.username }})
+          </option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      <span class="sr-only">Filter by payment method</span>
+      <select name="method" aria-label="Filter by payment method">
+        <option value="">All payment methods</option>
+        {% for code, label in payment_methods %}
+          <option value="{{ code }}" {% if selected_method == code %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit">Filter earnings</button>
+    {% if search_query or selected_provider or selected_method %}
+      <a href="{% url 'material_admin:my_earnings' %}">Clear filters</a>
+    {% endif %}
+  </form>
+
+  {% if credits %}
+    <div class="provider-material-table-wrap">
+      <table class="provider-material-table admin-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Order &amp; Type</th>
+            <th>Material &amp; Provider</th>
+            <th>Buyer</th>
+            <th>Payment Method</th>
+            <th>Sale Price</th>
+            <th>Rate</th>
+            <th>My Earning</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for credit in credits %}
+            <tr>
+              <td>{{ credit.created_at|date:"M j, Y H:i" }}</td>
+              <td>
+                <div>#{{ credit.purchase.pk }}</div>
+                <div class="table-subtext">{{ credit.get_credit_type_display }}</div>
+              </td>
+              <td>
+                <div class="provider-material-name">{{ credit.purchase.material.title }}</div>
+                <div class="table-subtext">
+                  Provider: {% if credit.purchase.material.provider %}{{ credit.purchase.material.provider.get_full_name|default:credit.purchase.material.provider.username }}{% else %}Platform{% endif %}
+                </div>
+              </td>
+              <td>{{ credit.purchase.student.username }}</td>
+              <td>
+                <span class="method-pill">{{ credit.purchase.get_payment_method_display }}</span>
+                {% if credit.purchase.razorpay_payment_id %}
+                  <div class="table-subtext">{{ credit.purchase.razorpay_payment_id }}</div>
+                {% endif %}
+              </td>
+              <td>₹{{ credit.purchase.price_at_purchase|floatformat:2 }}</td>
+              <td>{{ credit.purchase.commission_rate_at_purchase }}%</td>
+              <td><strong class="text-income">+₹{{ credit.amount|floatformat:2 }}</strong></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="provider-material-empty">
+      <span class="empty-icon" aria-hidden="true">₹</span>
+      <p>No earnings credited for these filters yet.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -12,7 +12,7 @@ from material_provider.models import (
 )
 from material_provider.views import StudyMaterialForm
 
-from .services import split_full_name
+from .services import get_provider_queryset, split_full_name
 
 User = get_user_model()
 
@@ -92,7 +92,7 @@ class AddMaterialProviderForm(forms.Form):
         label="Platform commission (%)",
         min_value=0,
         max_value=100,
-        initial=0,
+        initial=10,
         widget=forms.NumberInput(
             attrs={
                 "min": 0,
@@ -331,17 +331,21 @@ class AdminStudyMaterialForm(StudyMaterialForm):
     class Meta(StudyMaterialForm.Meta):
         fields = ("provider", *StudyMaterialForm.Meta.fields)
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, admin_user=None, **kwargs):
         super().__init__(*args, provider=None, **kwargs)
-        self.fields["provider"].queryset = User.objects.filter(
-            provider_profile__user_type="material_provider"
+        self.admin_user = admin_user
+        self.fields["provider"].queryset = get_provider_queryset(
+            admin_user=admin_user
         ).order_by("username")
         self.fields["provider"].empty_label = "Select a material provider"
-        if self.instance.pk and self.instance.provider_id is None:
-            self.fields["provider"].required = False
 
+        materials_qs = StudyMaterial.objects.all()
+        if admin_user is not None:
+            materials_qs = materials_qs.filter(
+                provider__provider_profile__added_by=admin_user
+            )
         categories = list(
-            StudyMaterial.objects.order_by("subject")
+            materials_qs.order_by("subject")
             .values_list("subject", flat=True)
             .distinct()
         )
@@ -401,15 +405,13 @@ class ProviderPayoutForm(forms.ModelForm):
             ),
         }
 
-    def __init__(self, *args, fixed_provider=None, **kwargs):
+    def __init__(self, *args, fixed_provider=None, admin_user=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fixed_provider = fixed_provider
-        self.fields["provider"].queryset = User.objects.filter(
-            provider_profile__user_type="material_provider"
+        self.fields["provider"].queryset = get_provider_queryset(
+            admin_user=admin_user
         ).order_by("username")
         self.fields["provider"].empty_label = "Select a material provider"
-        if self.instance.pk and self.instance.provider_id is None:
-            self.fields["provider"].required = False
         self.fields["status"].choices = [
             ("paid", "Paid (Mark completed now)"),
             ("pending", "Pending (Schedule payout)"),

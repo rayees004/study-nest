@@ -36,6 +36,7 @@ urlpatterns = [
         name="toggle_material_published",
     ),
     path("payments/", views.payments, name="payments"),
+    path("earnings/", views.my_earnings, name="my_earnings"),
     path(
         "payments/payouts/<int:payout_id>/status/",
         views.update_payout_status,

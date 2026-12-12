@@ -640,6 +640,26 @@ img { display: block; max-width: 100%; }
 
 .inline-status-form { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
 .inline-status-form select { min-height: 29px; padding: 0 8px; border: 1px solid #d8e4db; border-radius: 6px; font-size: 10px; background: #fff; color: #223429; }
+.method-pill { display: inline-block; padding: 3px 8px; border-radius: 10px; background: #ebf4ee; color: #1f5c3a; font-size: 9px; font-weight: 700; }
+
+/* Online Razorpay Checkout Panel */
+.checkout-box { width: 100%; margin-top: 14px; padding: 16px; border: 1px solid #dce8df; border-radius: 11px; background: #f8fcf9; }
+.checkout-title { display: block; margin-bottom: 10px; color: #22382a; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
+.payment-method-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.payment-method-option { position: relative; display: flex; align-items: center; gap: 9px; padding: 10px 11px; border: 1.5px solid #dbe6dd; border-radius: 9px; background: #ffffff; cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease, background .15s ease; }
+.payment-method-option input { position: absolute; opacity: 0; pointer-events: none; }
+.payment-method-option:hover { border-color: #6ab58b; background: #fbfdfb; }
+.payment-method-option.is-selected { border-color: #078442; background: #eef9f1; box-shadow: 0 0 0 2px rgba(7, 132, 66, .12); }
+.pm-icon { font-size: 18px; line-height: 1; }
+.pm-copy strong, .pm-copy small { display: block; }
+.pm-copy strong { font: 700 11px/1.2 "Manrope", sans-serif; color: #17241d; }
+.pm-copy small { margin-top: 2px; font-size: 9px; color: #67776c; }
+.upi-prefill-wrap { margin-top: 11px; }
+.upi-prefill-wrap label { display: block; margin-bottom: 5px; font-size: 10px; font-weight: 600; color: #3d5144; }
+.upi-prefill-wrap input { width: 100%; height: 38px; padding: 0 11px; border: 1px solid #d7e4da; border-radius: 7px; font-size: 12px; background: #ffffff; }
+.checkout-actions { margin-top: 12px; }
+.checkout-pay-btn { width: 100%; }
+.checkout-error { margin: 10px 0 0; padding: 9px 12px; border-radius: 7px; background: #fff2f0; border: 1px solid #f2ccc6; color: #9c2f23; font-size: 11px; font-weight: 600; }
 
 @media (max-width: 1050px) {
   .provider-layout { grid-template-columns: 190px minmax(0, 1fr); }
@@ -691,5 +711,5 @@ img { display: block; max-width: 100%; }
   .upload-grid { grid-template-columns: 1fr; gap: 12px; }
   .form-footer-actions { flex-direction: column-reverse; gap: 10px; }
   .form-footer-actions .button { width: 100%; }
-  .admin-provider-meta, .admin-provider-metrics, .admin-details-grid, .admin-details-two-col { grid-template-columns: 1fr; }
+  .admin-provider-meta, .admin-provider-metrics, .admin-details-grid, .admin-details-two-col, .payment-method-grid { grid-template-columns: 1fr; }
 }

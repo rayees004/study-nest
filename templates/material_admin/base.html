@@ -31,11 +31,17 @@
         <a class="{% if active_nav == 'payments' %}active{% endif %}" href="{% url 'material_admin:payments' %}" {% if active_nav == 'payments' %}aria-current="page"{% endif %}>
           <span>▣</span>Payments{% if pending_payouts_count %}<b class="nav-count-pill">{{ pending_payouts_count }}</b>{% elif active_nav == 'payments' %} <b>›</b>{% endif %}
         </a>
+        <a class="{% if active_nav == 'earnings' %}active{% endif %}" href="{% url 'material_admin:my_earnings' %}" {% if active_nav == 'earnings' %}aria-current="page"{% endif %}>
+          <span>₹</span>My Earnings{% if active_nav == 'earnings' %} <b>›</b>{% endif %}
+        </a>
         <a class="{% if active_nav == 'details' %}active{% endif %}" href="{% url 'material_admin:admin_details' %}" {% if active_nav == 'details' %}aria-current="page"{% endif %}>
           <span>✎</span>Admin Details{% if active_nav == 'details' %} <b>›</b>{% endif %}
         </a>
         <a href="{% url 'public:catalog' %}">
-          <span>↗</span>Student Catalog
+          <span>↗</span>Browse Catalog
+        </a>
+        <a href="{% url 'public:library' %}">
+          <span>★</span>My Library
         </a>
       </nav>
       <div class="provider-sidebar-bottom">

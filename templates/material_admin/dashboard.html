@@ -18,33 +18,33 @@
   <article class="provider-stat">
     <span class="stat-icon">♧</span>
     <div>
-      <p>Material Providers</p>
-      <strong>{{ all_totals.providers_count }}</strong>
-      <small>{{ added_totals.providers_count }} added by you</small>
+      <p>Added Material Providers</p>
+      <strong>{{ added_totals.providers_count }}</strong>
+      <small>Providers managed by you</small>
     </div>
   </article>
   <article class="provider-stat">
     <span class="stat-icon">₹</span>
     <div>
-      <p>Providers' Total Income</p>
-      <strong>₹{{ all_totals.net_income|floatformat:0 }}</strong>
-      <small>Added by you: ₹{{ added_totals.net_income|floatformat:0 }}</small>
+      <p>Providers' Income</p>
+      <strong>₹{{ added_totals.net_income|floatformat:0 }}</strong>
+      <small>Platform fee: ₹{{ added_totals.commission_amount|floatformat:0 }}</small>
     </div>
   </article>
   <article class="provider-stat">
     <span class="stat-icon">🛒</span>
     <div>
       <p>Total Material Sales</p>
-      <strong>₹{{ all_totals.gross_sales|floatformat:0 }}</strong>
-      <small>{{ all_totals.sales_count }} orders · {{ total_materials_count }} materials</small>
+      <strong>₹{{ added_totals.gross_sales|floatformat:0 }}</strong>
+      <small>{{ added_totals.sales_count }} orders · {{ added_totals.materials_count }} materials</small>
     </div>
   </article>
   <article class="provider-stat">
     <span class="stat-icon">▣</span>
     <div>
       <p>Pending Payouts Due</p>
-      <strong>₹{{ all_totals.balance_due|floatformat:0 }}</strong>
-      <small>₹{{ all_totals.paid_out|floatformat:0 }} settled across platform</small>
+      <strong>₹{{ added_totals.balance_due|floatformat:0 }}</strong>
+      <small>₹{{ added_totals.paid_out|floatformat:0 }} settled to your providers</small>
     </div>
   </article>
 </section>
@@ -86,8 +86,7 @@
         <div>
           <strong>{{ purchase.material.title }}</strong>
           <small>
-            Buyer: {{ purchase.student.username }} · Provider:
-            {% if purchase.material.provider %}{{ purchase.material.provider.get_full_name|default:purchase.material.provider.username }}{% else %}Platform{% endif %}
+            {{ purchase.student.username }} · {{ purchase.get_payment_method_display }} · Provider +₹{{ purchase.provider_credit_amount|floatformat:0 }} · Admin +₹{{ purchase.admin_commission_amount|floatformat:0 }}
           </small>
         </div>
         <b>₹{{ purchase.price_at_purchase|floatformat:0 }}</b>

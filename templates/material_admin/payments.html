@@ -6,11 +6,7 @@
 <section class="provider-welcome">
   <div>
     <h1>Materials &amp; Provider Payments</h1>
-    <p>Handle material provider payouts, settle due balances, and monitor student order payments.</p>
-  </div>
-  <div class="collection-switch" aria-label="Payments scope">
-    <a class="{% if scope == 'all' %}active{% endif %}" href="{% url 'material_admin:payments' %}?scope=all">All Providers</a>
-    <a class="{% if scope == 'added' %}active{% endif %}" href="{% url 'material_admin:payments' %}?scope=added">Added Providers Only</a>
+    <p>Handle payouts, settle due balances, and monitor order payments for your added providers.</p>
   </div>
 </section>
 
@@ -124,7 +120,6 @@
   <div class="provider-panel-heading">
     <h2><span>▥</span>Provider Payout History</h2>
     <form class="provider-material-filters admin-inline-filters" method="get" action="{% url 'material_admin:payments' %}">
-      <input type="hidden" name="scope" value="{{ scope }}">
       <input type="hidden" name="order_status" value="{{ selected_order_status }}">
       <label>
         <span class="sr-only">Filter payouts by provider</span>
@@ -214,7 +209,6 @@
   <div class="provider-panel-heading">
     <h2><span>🛒</span>Student Material Purchase Payments</h2>
     <form class="provider-material-filters admin-inline-filters" method="get" action="{% url 'material_admin:payments' %}">
-      <input type="hidden" name="scope" value="{{ scope }}">
       <input type="hidden" name="provider" value="{{ selected_provider }}">
       <input type="hidden" name="payout_status" value="{{ selected_payout_status }}">
       <label>
@@ -233,43 +227,51 @@
   {% if orders %}
     <div class="provider-material-table-wrap">
       <table class="provider-material-table admin-table">
-        <thead>
-          <tr>
-            <th>Order</th>
-            <th>Student</th>
-            <th>Material</th>
-            <th>Provider</th>
-            <th>Date</th>
-            <th>Amount</th>
-            <th>Status</th>
-            <th>Update Payment</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for order in orders %}
+          <thead>
             <tr>
-              <td>#{{ order.pk }}</td>
-              <td>{{ order.student.username }}</td>
-              <td class="provider-material-name">{{ order.material.title }}</td>
-              <td>{% if order.material.provider %}{{ order.material.provider.get_full_name|default:order.material.provider.username }}{% else %}Platform{% endif %}</td>
-              <td>{{ order.purchased_at|date:"M j, Y" }}</td>
-              <td><strong>₹{{ order.price_at_purchase|floatformat:2 }}</strong></td>
-              <td><span class="status-pill status-{{ order.payment_status }}">{{ order.get_payment_status_display }}</span></td>
-              <td>
-                <form method="post" action="{% url 'material_admin:update_order_payment_status' order.id %}" class="inline-status-form">
-                  {% csrf_token %}
-                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                  <select name="payment_status" aria-label="Order #{{ order.pk }} payment status">
-                    <option value="completed" {% if order.payment_status == "completed" %}selected{% endif %}>Completed</option>
-                    <option value="pending" {% if order.payment_status == "pending" %}selected{% endif %}>Pending</option>
-                    <option value="refunded" {% if order.payment_status == "refunded" %}selected{% endif %}>Refunded</option>
-                  </select>
-                  <button type="submit" class="provider-btn-edit">Update</button>
-                </form>
-              </td>
+              <th>Order</th>
+              <th>Student</th>
+              <th>Material &amp; Provider</th>
+              <th>Method / Ref</th>
+              <th>Gross Paid</th>
+              <th>Provider Credit</th>
+              <th>Admin Commission</th>
+              <th>Status</th>
+              <th>Update Payment</th>
             </tr>
-          {% endfor %}
-        </tbody>
+          </thead>
+          <tbody>
+            {% for order in orders %}
+              <tr>
+                <td>#{{ order.pk }}</td>
+                <td>{{ order.student.username }}</td>
+                <td>
+                  <div class="provider-material-name">{{ order.material.title }}</div>
+                  <div class="table-subtext">Provider: {% if order.material.provider %}{{ order.material.provider.get_full_name|default:order.material.provider.username }}{% else %}Platform{% endif %}</div>
+                </td>
+                <td>
+                  <span class="method-pill">{{ order.get_payment_method_display }}</span>
+                  {% if order.razorpay_payment_id %}<div class="table-subtext">{{ order.razorpay_payment_id }}</div>{% endif %}
+                </td>
+                <td><strong>₹{{ order.price_at_purchase|floatformat:2 }}</strong></td>
+                <td><strong class="text-income">+₹{{ order.provider_credit_amount|floatformat:2 }}</strong></td>
+                <td><strong>+₹{{ order.admin_commission_amount|floatformat:2 }}</strong><div class="table-subtext">{{ order.commission_rate_at_purchase }}%</div></td>
+                <td><span class="status-pill status-{{ order.payment_status }}">{{ order.get_payment_status_display }}</span></td>
+                <td>
+                  <form method="post" action="{% url 'material_admin:update_order_payment_status' order.id %}" class="inline-status-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <select name="payment_status" aria-label="Order #{{ order.pk }} payment status">
+                      <option value="completed" {% if order.payment_status == "completed" %}selected{% endif %}>Completed</option>
+                      <option value="pending" {% if order.payment_status == "pending" %}selected{% endif %}>Pending</option>
+                      <option value="refunded" {% if order.payment_status == "refunded" %}selected{% endif %}>Refunded</option>
+                    </select>
+                    <button type="submit" class="provider-btn-edit">Update</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
       </table>
     </div>
   {% else %}

@@ -33,13 +33,65 @@
         {% endif %}
       {% elif user.is_authenticated %}
         <div class="purchase-row">
-          <div><span class="price-label">One-time price</span><strong class="detail-price">{% if material.offer_percentage %}<del>₹{{ material.price|floatformat:0 }}</del> {% endif %}₹{{ material.sale_price|floatformat:0 }}</strong>{% if material.offer_percentage %}<span class="offer-pill detail-offer">{{ material.offer_percentage }}% OFF</span>{% endif %}</div>
-          <form method="post" action="{% url 'public:purchase' material.id %}">
-            {% csrf_token %}
-            <button class="button button-primary" type="submit">Add to my library <span aria-hidden="true">→</span></button>
-          </form>
+          <div>
+            <span class="price-label">One-time price</span>
+            <strong class="detail-price">{% if material.offer_percentage %}<del>₹{{ material.price|floatformat:0 }}</del> {% endif %}₹{{ material.sale_price|floatformat:0 }}</strong>
+            {% if material.offer_percentage %}<span class="offer-pill detail-offer">{{ material.offer_percentage }}% OFF</span>{% endif %}
+          </div>
+          {% if material.sale_price <= 0 or not razorpay_enabled %}
+            <form method="post" action="{% url 'public:purchase' material.id %}">
+              {% csrf_token %}
+              <button class="button button-primary" type="submit">Add to my library <span aria-hidden="true">→</span></button>
+            </form>
+          {% endif %}
         </div>
-        <p class="demo-note">Demo checkout — no payment is collected.</p>
+
+        {% if razorpay_enabled and material.sale_price > 0 %}
+          <div class="checkout-box" id="razorpay-checkout-box">
+            <span class="checkout-title">Choose online payment method (Razorpay Test Mode)</span>
+            <div class="payment-method-grid" role="radiogroup" aria-label="Online payment method">
+              <label class="payment-method-option is-selected">
+                <input type="radio" name="payment_method" value="card" checked>
+                <span class="pm-icon" aria-hidden="true">💳</span>
+                <span class="pm-copy">
+                  <strong>Card Payment</strong>
+                  <small>Credit or Debit Card</small>
+                </span>
+              </label>
+              <label class="payment-method-option">
+                <input type="radio" name="payment_method" value="upi">
+                <span class="pm-icon" aria-hidden="true">⚡</span>
+                <span class="pm-copy">
+                  <strong>Simple UPI</strong>
+                  <small>UPI ID / GPay / PhonePe</small>
+                </span>
+              </label>
+              <label class="payment-method-option">
+                <input type="radio" name="payment_method" value="qr">
+                <span class="pm-icon" aria-hidden="true">📱</span>
+                <span class="pm-copy">
+                  <strong>QR Code</strong>
+                  <small>Scan &amp; Pay UPI QR</small>
+                </span>
+              </label>
+            </div>
+
+            <div class="upi-prefill-wrap" id="upi-prefill-wrap" hidden>
+              <label for="upi-vpa-input">Optional UPI ID (Test Mode: <code>success@razorpay</code>)</label>
+              <input id="upi-vpa-input" type="text" placeholder="e.g. success@razorpay" autocomplete="off">
+            </div>
+
+            <div class="checkout-actions">
+              <button type="button" class="button button-primary checkout-pay-btn" id="rzp-pay-button">
+                Pay ₹{{ material.sale_price|floatformat:0 }} Online <span aria-hidden="true">→</span>
+              </button>
+            </div>
+            <p class="checkout-error" id="checkout-error" role="alert" hidden></p>
+            <p class="demo-note">Secured by Razorpay Test Mode · Instant access &amp; provider/admin credit on completion.</p>
+          </div>
+        {% elif not razorpay_enabled and material.sale_price > 0 %}
+          <p class="demo-note">Demo checkout — no payment is collected.</p>
+        {% endif %}
       {% else %}
         <div class="purchase-row">
           <div><span class="price-label">One-time price</span><strong class="detail-price">{% if material.offer_percentage %}<del>₹{{ material.price|floatformat:0 }}</del> {% endif %}₹{{ material.sale_price|floatformat:0 }}</strong>{% if material.offer_percentage %}<span class="offer-pill detail-offer">{{ material.offer_percentage }}% OFF</span>{% endif %}</div>
@@ -59,4 +111,138 @@
     {% endif %}
   {% endif %}
 </section>
+
+{% if user.is_authenticated and not purchased and razorpay_enabled and material.sale_price > 0 %}
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <script>
+    (function () {
+      const box = document.getElementById("razorpay-checkout-box");
+      if (!box) return;
+      const payBtn = document.getElementById("rzp-pay-button");
+      const errorBox = document.getElementById("checkout-error");
+      const upiWrap = document.getElementById("upi-prefill-wrap");
+      const upiInput = document.getElementById("upi-vpa-input");
+      const csrfToken = "{{ csrf_token }}";
+      const createOrderUrl = "{% url 'public:create_payment_order' material.id %}";
+      const verifyUrl = "{% url 'public:verify_payment' material.id %}";
+      const defaultBtnHtml = payBtn.innerHTML;
+
+      function getSelectedMethod() {
+        const checked = box.querySelector('input[name="payment_method"]:checked');
+        return checked ? checked.value : "card";
+      }
+
+      box.querySelectorAll('input[name="payment_method"]').forEach(function (radio) {
+        radio.addEventListener("change", function () {
+          box.querySelectorAll(".payment-method-option").forEach(function (card) {
+            card.classList.toggle("is-selected", card.contains(radio));
+          });
+          if (upiWrap) upiWrap.hidden = radio.value !== "upi";
+        });
+      });
+
+      function showError(msg) {
+        errorBox.textContent = msg;
+        errorBox.hidden = false;
+      }
+
+      function clearError() {
+        errorBox.textContent = "";
+        errorBox.hidden = true;
+      }
+
+      function setBusy(busy, label) {
+        payBtn.disabled = busy;
+        payBtn.innerHTML = busy ? label : defaultBtnHtml;
+      }
+
+      payBtn.addEventListener("click", async function () {
+        clearError();
+        if (typeof Razorpay === "undefined") {
+          showError("Unable to load Razorpay Checkout script. Please check your internet connection and retry.");
+          return;
+        }
+        const selectedMethod = getSelectedMethod();
+        setBusy(true, "Creating payment order...");
+
+        try {
+          const orderResp = await fetch(createOrderUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-CSRFToken": csrfToken,
+            },
+            body: JSON.stringify({ payment_method: selectedMethod }),
+          });
+          const orderData = await orderResp.json();
+          if (!orderResp.ok || orderData.error) {
+            throw new Error(orderData.error || "Could not start online payment.");
+          }
+
+          const prefill = {
+            name: orderData.user_name,
+            email: orderData.user_email,
+          };
+          if (selectedMethod === "upi" && upiInput && upiInput.value.trim()) {
+            prefill.vpa = upiInput.value.trim();
+          }
+
+          const options = {
+            key: orderData.key_id,
+            amount: orderData.amount_paise,
+            currency: orderData.currency,
+            name: "StudyNest",
+            description: orderData.material_title,
+            order_id: orderData.order_id,
+            prefill: prefill,
+            config: orderData.checkout_config,
+            theme: { color: "#078442" },
+            modal: {
+              ondismiss: function () {
+                setBusy(false);
+              },
+            },
+            handler: async function (response) {
+              setBusy(true, "Verifying payment & unlocking notes...");
+              try {
+                const verifyResp = await fetch(verifyUrl, {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": csrfToken,
+                  },
+                  body: JSON.stringify({
+                    razorpay_order_id: response.razorpay_order_id,
+                    razorpay_payment_id: response.razorpay_payment_id,
+                    razorpay_signature: response.razorpay_signature,
+                    payment_method: selectedMethod,
+                  }),
+                });
+                const verifyData = await verifyResp.json();
+                if (!verifyResp.ok || verifyData.error) {
+                  throw new Error(verifyData.error || "Payment verification failed.");
+                }
+                window.location.href = verifyData.redirect_url;
+              } catch (err) {
+                setBusy(false);
+                showError(err.message);
+              }
+            },
+          };
+
+          const rzp = new Razorpay(options);
+          rzp.on("payment.failed", function (resp) {
+            setBusy(false);
+            const desc = resp && resp.error && resp.error.description ? resp.error.description : "Payment failed.";
+            showError(desc);
+          });
+          rzp.open();
+        } catch (err) {
+          setBusy(false);
+          showError(err.message);
+        }
+      });
+    })();
+  </script>
+{% endif %}
 {% endblock %}

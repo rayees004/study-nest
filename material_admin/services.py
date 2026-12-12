@@ -62,6 +62,12 @@ def get_provider_metrics(providers_qs, *, admin_user=None):
             .annotate(
                 sales_count=Count("id"),
                 gross_sales=Coalesce(Sum("price_at_purchase"), Decimal("0.00")),
+                net_income=Coalesce(
+                    Sum("provider_credit_amount"), Decimal("0.00")
+                ),
+                commission_amount=Coalesce(
+                    Sum("admin_commission_amount"), Decimal("0.00")
+                ),
             )
         ):
             sales_stats[row["material__provider_id"]] = row
@@ -107,10 +113,12 @@ def get_provider_metrics(providers_qs, *, admin_user=None):
         gross_sales = Decimal(sale_row.get("gross_sales", Decimal("0.00"))).quantize(
             Decimal("0.01")
         )
-        commission_amount = (
-            gross_sales * Decimal(commission_rate) / Decimal("100")
+        commission_amount = Decimal(
+            sale_row.get("commission_amount", Decimal("0.00"))
         ).quantize(Decimal("0.01"))
-        net_income = (gross_sales - commission_amount).quantize(Decimal("0.01"))
+        net_income = Decimal(
+            sale_row.get("net_income", Decimal("0.00"))
+        ).quantize(Decimal("0.01"))
         paid_out = Decimal(pay_row.get("paid_out", Decimal("0.00"))).quantize(
             Decimal("0.01")
         )
@@ -157,9 +165,12 @@ def get_provider_metrics(providers_qs, *, admin_user=None):
     return rows, totals
 
 
-def get_provider_queryset():
-    """Base queryset of all Material Provider user accounts."""
+def get_provider_queryset(admin_user=None):
+    """Base queryset of Material Provider accounts, optionally scoped to an admin."""
     User = get_user_model()
-    return User.objects.filter(
+    queryset = User.objects.filter(
         provider_profile__user_type="material_provider"
     ).select_related("provider_profile", "provider_profile__added_by")
+    if admin_user is not None:
+        queryset = queryset.filter(provider_profile__added_by=admin_user)
+    return queryset

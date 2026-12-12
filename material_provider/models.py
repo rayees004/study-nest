@@ -104,6 +104,13 @@ class Purchase(models.Model):
         ("pending", "Pending"),
         ("refunded", "Refunded"),
     ]
+    PAYMENT_METHODS = [
+        ("card", "Card"),
+        ("upi", "UPI"),
+        ("qr", "QR Code"),
+        ("demo", "Demo"),
+        ("other", "Other"),
+    ]
 
     student = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -121,6 +128,28 @@ class Purchase(models.Model):
         choices=PAYMENT_STATUSES,
         default="completed",
     )
+    payment_method = models.CharField(
+        max_length=20,
+        choices=PAYMENT_METHODS,
+        default="other",
+    )
+    razorpay_order_id = models.CharField(max_length=100, blank=True)
+    razorpay_payment_id = models.CharField(max_length=100, blank=True)
+    razorpay_signature = models.CharField(max_length=255, blank=True)
+    commission_rate_at_purchase = models.PositiveSmallIntegerField(default=0)
+    provider_credit_amount = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("0.00")
+    )
+    admin_commission_amount = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("0.00")
+    )
+    credited_admin = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="admin_commission_purchases",
+    )
     purchased_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -134,6 +163,97 @@ class Purchase(models.Model):
 
     def __str__(self):
         return f"{self.student} · {self.material}"
+
+    def save(self, *args, **kwargs):
+        is_new = self._state.adding
+        super().save(*args, **kwargs)
+        if is_new and self.payment_status == "completed":
+            from .payments import sync_purchase_credits
+
+            sync_purchase_credits(self)
+
+
+class PaymentOrder(models.Model):
+    PAYMENT_MODES = [
+        ("card", "Card Payment"),
+        ("upi", "Simple UPI Payment"),
+        ("qr", "QR Code Payment"),
+    ]
+    STATUS_CHOICES = [
+        ("created", "Created"),
+        ("paid", "Paid"),
+        ("failed", "Failed"),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="payment_orders",
+    )
+    material = models.ForeignKey(
+        StudyMaterial,
+        on_delete=models.CASCADE,
+        related_name="payment_orders",
+    )
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    amount_paise = models.PositiveIntegerField()
+    currency = models.CharField(max_length=10, default="INR")
+    preferred_method = models.CharField(
+        max_length=20,
+        choices=PAYMENT_MODES,
+        default="card",
+    )
+    actual_method = models.CharField(max_length=20, blank=True)
+    razorpay_order_id = models.CharField(max_length=100, unique=True)
+    razorpay_payment_id = models.CharField(max_length=100, blank=True)
+    razorpay_signature = models.CharField(max_length=255, blank=True)
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default="created",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.razorpay_order_id} · {self.user} · ₹{self.amount}"
+
+
+class CreditTransaction(models.Model):
+    CREDIT_TYPES = [
+        ("provider_credit", "Material Provider Credit"),
+        ("admin_commission", "Admin Commission Credit"),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="credit_transactions",
+    )
+    purchase = models.ForeignKey(
+        Purchase,
+        on_delete=models.CASCADE,
+        related_name="credit_transactions",
+    )
+    credit_type = models.CharField(max_length=24, choices=CREDIT_TYPES)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    description = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["purchase", "user", "credit_type"],
+                name="unique_purchase_user_credit_type",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.user} · {self.get_credit_type_display()} · ₹{self.amount}"
 
 
 class ProviderPayout(models.Model):

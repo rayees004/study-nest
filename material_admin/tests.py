@@ -258,23 +258,15 @@ class MaterialAdminWorkflowTests(TestCase):
         self.assertNotContains(dashboard, "Material Admin Provided Details")
         self.assertNotContains(dashboard, "meera@upi")
 
-        # Providers page shows added and other providers with full details
+        # Providers page shows ONLY added providers with full details
         providers_resp = self.client.get(reverse("material_admin:providers"))
         self.assertContains(providers_resp, "Meera Das")
-        self.assertContains(providers_resp, "independent_provider")
+        self.assertNotContains(providers_resp, "independent_provider")
         self.assertContains(providers_resp, "meera@upi")
         self.assertContains(providers_resp, "Chemistry specialist")
 
-        providers_added = self.client.get(
-            reverse("material_admin:providers"), {"scope": "added"}
-        )
-        self.assertContains(providers_added, "Meera Das")
-        self.assertNotContains(providers_added, "@independent_provider")
-
-        # Materials page filtering by added providers scope
-        materials_resp = self.client.get(
-            reverse("material_admin:materials"), {"scope": "added"}
-        )
+        # Materials page shows ONLY added providers' materials
+        materials_resp = self.client.get(reverse("material_admin:materials"))
         self.assertContains(materials_resp, "Organic Chemistry Handbook")
         self.assertNotContains(materials_resp, "World History Summary")
 
@@ -489,3 +481,250 @@ class MaterialAdminWorkflowTests(TestCase):
         cli_user = User.objects.get(username="cli_admin")
         self.assertEqual(cli_user.provider_profile.user_type, "material_admin")
         self.assertEqual(cli_user.get_full_name(), "CLI Admin")
+
+    def test_admin_cannot_access_or_edit_other_material_providers(self):
+        second_admin = User.objects.create_user(
+            username="second_admin",
+            password="a-safe-test-password",
+        )
+        MaterialProviderProfile.objects.create(
+            user=second_admin,
+            user_type="material_admin",
+        )
+        other_admin_provider = User.objects.create_user(
+            username="other_admin_prov",
+            password="a-safe-test-password",
+            first_name="Vikram",
+            last_name="Seth",
+        )
+        MaterialProviderProfile.objects.create(
+            user=other_admin_provider,
+            user_type="material_provider",
+            added_by=second_admin,
+            payout_details="vikram@upi",
+        )
+        other_material = StudyMaterial.objects.create(
+            title="Restricted Notes",
+            subject="Geography",
+            class_level="Class 10",
+            description="Owned by another admin's provider",
+            price=Decimal("300.00"),
+            provider=other_admin_provider,
+        )
+        other_purchase = Purchase.objects.create(
+            student=self.student,
+            material=other_material,
+            price_at_purchase=Decimal("300.00"),
+            payment_status="completed",
+        )
+        other_payout = ProviderPayout.objects.create(
+            provider=other_admin_provider,
+            handled_by=second_admin,
+            amount=Decimal("100.00"),
+            status="pending",
+        )
+
+        # Cannot access or edit self-registered or other admin's providers
+        for target_provider in (self.other_provider, other_admin_provider):
+            self.assertEqual(
+                self.client.get(
+                    reverse(
+                        "material_admin:provider_detail",
+                        args=[target_provider.id],
+                    )
+                ).status_code,
+                404,
+            )
+            self.assertEqual(
+                self.client.get(
+                    reverse(
+                        "material_admin:edit_provider",
+                        args=[target_provider.id],
+                    )
+                ).status_code,
+                404,
+            )
+            self.assertEqual(
+                self.client.post(
+                    reverse(
+                        "material_admin:edit_provider",
+                        args=[target_provider.id],
+                    ),
+                    {
+                        "full_name": "Hacked Name",
+                        "commission_rate": "50",
+                    },
+                ).status_code,
+                404,
+            )
+            self.assertEqual(
+                self.client.post(
+                    reverse(
+                        "material_admin:toggle_provider_active",
+                        args=[target_provider.id],
+                    )
+                ).status_code,
+                404,
+            )
+
+        # Cannot access or mutate other providers' materials, payouts, or orders
+        self.assertEqual(
+            self.client.get(
+                reverse(
+                    "material_admin:edit_material", args=[other_material.id]
+                )
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse(
+                    "material_admin:toggle_material_published",
+                    args=[other_material.id],
+                )
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse(
+                    "material_admin:update_payout_status",
+                    args=[other_payout.id],
+                ),
+                {"status": "paid"},
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse(
+                    "material_admin:update_order_payment_status",
+                    args=[other_purchase.id],
+                ),
+                {"payment_status": "refunded"},
+            ).status_code,
+            404,
+        )
+
+        # Forged POST to assign material or record payout to other provider is rejected
+        forged_mat = self.client.post(
+            reverse("material_admin:add_material"),
+            {
+                "provider": other_admin_provider.id,
+                "title": "Forged Assignment",
+                "subject": "__new__",
+                "new_subject": "Civics",
+                "class_level": "Class 10",
+                "description": "Should fail",
+                "price": "100",
+                "offer_percentage": "0",
+            },
+        )
+        self.assertEqual(forged_mat.status_code, 200)
+        self.assertFalse(
+            StudyMaterial.objects.filter(title="Forged Assignment").exists()
+        )
+
+        forged_payout = self.client.post(
+            reverse("material_admin:payments"),
+            {
+                "provider": other_admin_provider.id,
+                "amount": "50.00",
+                "payment_method": "upi",
+                "status": "paid",
+            },
+        )
+        self.assertEqual(forged_payout.status_code, 200)
+        self.assertEqual(
+            ProviderPayout.objects.filter(provider=other_admin_provider).count(),
+            1,
+        )
+
+        # Listing pages do not leak other admin's provider details
+        providers_page = self.client.get(reverse("material_admin:providers"))
+        self.assertNotContains(providers_page, "Vikram Seth")
+        self.assertNotContains(providers_page, "independent_provider")
+        payments_page = self.client.get(reverse("material_admin:payments"))
+        self.assertNotContains(payments_page, "Vikram Seth")
+        self.assertNotContains(payments_page, "Restricted Notes")
+
+    def test_my_earnings_page_shows_admin_commissions_and_filters(self):
+        added_provider = User.objects.create_user(
+            username="earn_prov",
+            password="a-safe-test-password",
+            first_name="Neha",
+            last_name="Kulkarni",
+        )
+        MaterialProviderProfile.objects.create(
+            user=added_provider,
+            user_type="material_provider",
+            added_by=self.admin_user,
+            commission_rate=25,
+        )
+        mat = StudyMaterial.objects.create(
+            title="Electrostatics Notes",
+            subject="Physics",
+            class_level="Class 12",
+            description="Fields and potential.",
+            price=Decimal("400.00"),
+            provider=added_provider,
+        )
+        Purchase.objects.create(
+            student=self.student,
+            material=mat,
+            price_at_purchase=Decimal("400.00"),
+            payment_status="completed",
+            payment_method="upi",
+            razorpay_payment_id="pay_test_earn_1",
+        )
+        # Another admin's purchase should not appear in this admin's My Earnings
+        second_admin = User.objects.create_user(
+            username="other_earn_admin",
+            password="a-safe-test-password",
+        )
+        MaterialProviderProfile.objects.create(
+            user=second_admin,
+            user_type="material_admin",
+        )
+        other_prov = User.objects.create_user(
+            username="other_earn_prov",
+            password="a-safe-test-password",
+        )
+        MaterialProviderProfile.objects.create(
+            user=other_prov,
+            user_type="material_provider",
+            added_by=second_admin,
+            commission_rate=50,
+        )
+        other_mat = StudyMaterial.objects.create(
+            title="Secret Economics",
+            subject="Economics",
+            class_level="Class 12",
+            description="Macro notes.",
+            price=Decimal("600.00"),
+            provider=other_prov,
+        )
+        Purchase.objects.create(
+            student=self.student,
+            material=other_mat,
+            price_at_purchase=Decimal("600.00"),
+            payment_status="completed",
+            payment_method="card",
+        )
+
+        earnings_url = reverse("material_admin:my_earnings")
+        resp = self.client.get(earnings_url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.context["summary"]["total_earnings"], Decimal("100.00"))
+        self.assertEqual(resp.context["summary"]["commission_earnings"], Decimal("100.00"))
+        self.assertContains(resp, "My Earnings")
+        self.assertContains(resp, "Electrostatics Notes")
+        self.assertContains(resp, "Neha Kulkarni")
+        self.assertContains(resp, "pay_test_earn_1")
+        self.assertNotContains(resp, "Secret Economics")
+
+        # Filter by payment method card returns empty filtered total
+        card_resp = self.client.get(earnings_url, {"method": "card"})
+        self.assertEqual(card_resp.context["filtered_total"], Decimal("0.00"))
+        upi_resp = self.client.get(earnings_url, {"method": "upi"})
+        self.assertEqual(upi_resp.context["filtered_total"], Decimal("100.00"))

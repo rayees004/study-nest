@@ -11,7 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .models import Purchase, StudyMaterial
+from .models import CreditTransaction, ProviderPayout, Purchase, StudyMaterial
 
 
 class StudyMaterialForm(forms.ModelForm):
@@ -189,10 +189,20 @@ def dashboard(request):
         payment_status="completed",
     ).select_related("student", "material")
     totals = purchases.aggregate(
-        earnings=Sum("price_at_purchase"),
+        earnings=Sum("provider_credit_amount"),
+        gross_sales=Sum("price_at_purchase"),
+        admin_commission=Sum("admin_commission_amount"),
         orders=Count("pk"),
         students=Count("student", distinct=True),
     )
+    paid_out = (
+        ProviderPayout.objects.filter(
+            provider=request.user, status="paid"
+        ).aggregate(total=Sum("amount"))["total"]
+        or Decimal("0")
+    )
+    earnings = totals["earnings"] or Decimal("0")
+    available_credit = max(Decimal("0"), earnings - paid_out)
 
     today = timezone.localdate()
     current_week = today - timedelta(days=today.weekday())
@@ -205,7 +215,7 @@ def dashboard(request):
         purchases.filter(purchased_at__date__gte=week_starts[0])
         .annotate(week=TruncWeek("purchased_at"))
         .values("week")
-        .annotate(revenue=Sum("price_at_purchase"))
+        .annotate(revenue=Sum("provider_credit_amount"))
     ):
         week = row["week"]
         if hasattr(week, "date"):
@@ -239,8 +249,11 @@ def dashboard(request):
     )
 
     top_materials = list(
-        matching_materials.annotate(sales=Count("purchases"))
-        .order_by("-sales", "title")[:3]
+        matching_materials.annotate(
+            sales=Count(
+                "purchases", filter=Q(purchases__payment_status="completed")
+            )
+        ).order_by("-sales", "title")[:3]
     )
     max_sales = max((material.sales for material in top_materials), default=0)
     for material in top_materials:
@@ -251,12 +264,26 @@ def dashboard(request):
         f"{chart_path} L {chart_points[-1]['x']} 128 "
         f"L {chart_points[0]['x']} 128 Z"
     )
+    credit_transactions = (
+        CreditTransaction.objects.filter(
+            user=request.user,
+            credit_type="provider_credit",
+            purchase__payment_status="completed",
+        )
+        .select_related("purchase", "purchase__material")
+        .order_by("-created_at")[:5]
+    )
     context = {
         "materials_count": materials.count(),
-        "earnings": totals["earnings"] or Decimal("0"),
+        "earnings": earnings,
+        "gross_sales": totals["gross_sales"] or Decimal("0"),
+        "admin_commission": totals["admin_commission"] or Decimal("0"),
+        "paid_out": paid_out,
+        "available_credit": available_credit,
         "orders_count": totals["orders"],
         "students_count": totals["students"],
         "recent_purchases": purchases.order_by("-purchased_at")[:5],
+        "credit_transactions": credit_transactions,
         "top_materials": top_materials,
         "sales_weeks": chart_points,
         "chart_path": chart_path,

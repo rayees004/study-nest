@@ -6,8 +6,7 @@
   <form class="provider-search" method="get" action="{% url 'material_admin:materials' %}">
     <span aria-hidden="true">⌕</span>
     <label class="sr-only" for="admin-materials-search">Search materials</label>
-    <input id="admin-materials-search" type="search" name="q" value="{{ search_query }}" placeholder="Search materials, subjects, or providers...">
-    <input type="hidden" name="scope" value="{{ scope }}">
+    <input id="admin-materials-search" type="search" name="q" value="{{ search_query }}" placeholder="Search your providers' materials...">
     <input type="hidden" name="provider" value="{{ selected_provider }}">
     <input type="hidden" name="category" value="{{ selected_category }}">
     <input type="hidden" name="status" value="{{ selected_status }}">
@@ -18,13 +17,9 @@
 <section class="provider-welcome">
   <div>
     <h1>Study Materials</h1>
-    <p>Inspect all uploaded study materials, sales performance, and provider attributions.</p>
+    <p>Manage study materials uploaded by the material providers you added.</p>
   </div>
   <div class="admin-welcome-actions">
-    <div class="collection-switch" aria-label="Material scope">
-      <a class="{% if scope == 'all' %}active{% endif %}" href="{% url 'material_admin:materials' %}?scope=all{% if search_query %}&q={{ search_query|urlencode }}{% endif %}">All Materials</a>
-      <a class="{% if scope == 'added' %}active{% endif %}" href="{% url 'material_admin:materials' %}?scope=added{% if search_query %}&q={{ search_query|urlencode }}{% endif %}">Added Providers' Materials</a>
-    </div>
     <a class="provider-add-button" href="{% url 'material_admin:add_material' %}">+ Add Material</a>
   </div>
 </section>
@@ -37,11 +32,10 @@
 
   <form class="provider-material-filters" method="get" action="{% url 'material_admin:materials' %}">
     <input type="hidden" name="q" value="{{ search_query }}">
-    <input type="hidden" name="scope" value="{{ scope }}">
     <label>
       <span class="sr-only">Filter by provider</span>
       <select name="provider" aria-label="Filter by provider">
-        <option value="">All providers</option>
+        <option value="">All your providers</option>
         {% for provider in providers_list %}
           <option value="{{ provider.id }}" {% if selected_provider == provider.id|stringformat:"s" %}selected{% endif %}>
             {{ provider.get_full_name|default:provider.username }} (@{{ provider.username }})
@@ -67,7 +61,7 @@
       </select>
     </label>
     <button type="submit">Filter materials</button>
-    {% if search_query or selected_provider or selected_category or selected_status or scope == 'added' %}
+    {% if search_query or selected_provider or selected_category or selected_status %}
       <a href="{% url 'material_admin:materials' %}">Clear filters</a>
     {% endif %}
   </form>

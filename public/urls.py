@@ -15,6 +15,16 @@ urlpatterns = [
         name="purchase",
     ),
     path(
+        "materials/<int:material_id>/payment/create/",
+        views.create_payment_order,
+        name="create_payment_order",
+    ),
+    path(
+        "materials/<int:material_id>/payment/verify/",
+        views.verify_payment,
+        name="verify_payment",
+    ),
+    path(
         "materials/<int:material_id>/download/",
         views.download_material,
         name="download",

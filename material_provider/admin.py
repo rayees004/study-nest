@@ -1,6 +1,13 @@
 from django.contrib import admin
 
-from .models import MaterialProviderProfile, ProviderPayout, Purchase, StudyMaterial
+from .models import (
+    CreditTransaction,
+    MaterialProviderProfile,
+    PaymentOrder,
+    ProviderPayout,
+    Purchase,
+    StudyMaterial,
+)
 
 
 @admin.register(MaterialProviderProfile)
@@ -27,9 +34,41 @@ class StudyMaterialAdmin(admin.ModelAdmin):
 
 @admin.register(Purchase)
 class PurchaseAdmin(admin.ModelAdmin):
-    list_display = ("student", "material", "price_at_purchase", "payment_status", "purchased_at")
-    list_filter = ("payment_status", "purchased_at")
-    search_fields = ("student__username", "material__title")
+    list_display = (
+        "student",
+        "material",
+        "price_at_purchase",
+        "payment_method",
+        "payment_status",
+        "provider_credit_amount",
+        "admin_commission_amount",
+        "purchased_at",
+    )
+    list_filter = ("payment_status", "payment_method", "purchased_at")
+    search_fields = ("student__username", "material__title", "razorpay_payment_id")
+
+
+@admin.register(PaymentOrder)
+class PaymentOrderAdmin(admin.ModelAdmin):
+    list_display = (
+        "razorpay_order_id",
+        "user",
+        "material",
+        "amount",
+        "preferred_method",
+        "actual_method",
+        "status",
+        "created_at",
+    )
+    list_filter = ("status", "preferred_method", "created_at")
+    search_fields = ("razorpay_order_id", "razorpay_payment_id", "user__username")
+
+
+@admin.register(CreditTransaction)
+class CreditTransactionAdmin(admin.ModelAdmin):
+    list_display = ("user", "credit_type", "amount", "purchase", "created_at")
+    list_filter = ("credit_type", "created_at")
+    search_fields = ("user__username", "description")
 
 
 @admin.register(ProviderPayout)
