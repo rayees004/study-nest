@@ -1,0 +1,96 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eef9f0">
+  <title>{% block title %}Provider Portal — StudyNest{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/site.css' %}">
+</head>
+<body class="provider-body">
+  <div class="provider-layout">
+    <aside class="provider-sidebar">
+      <a class="provider-brand" href="{% url 'material_provider:dashboard' %}">
+        <span class="provider-brand-mark" aria-hidden="true">✦</span>
+        <span><strong>Study Nest</strong><small>Material Provider</small></span>
+      </a>
+      <nav class="provider-nav" aria-label="Provider dashboard">
+        <a class="{% if active_nav == 'dashboard' %}active{% endif %}" href="{% url 'material_provider:dashboard' %}" {% if active_nav == 'dashboard' %}aria-current="page"{% endif %}>
+          <span>⌂</span>Dashboard{% if active_nav == 'dashboard' %} <b>›</b>{% endif %}
+        </a>
+        <a class="{% if active_nav == 'materials' %}active{% endif %}" href="{% url 'material_provider:materials' %}" {% if active_nav == 'materials' %}aria-current="page"{% endif %}>
+          <span>▤</span>Study Material{% if active_nav == 'materials' %} <b>›</b>{% endif %}
+        </a>
+        <a href="{% url 'material_provider:dashboard' %}#payments">
+          <span>▣</span>Payments
+        </a>
+        <a class="{% if active_nav == 'earnings' %}active{% endif %}" href="{% url 'material_provider:earnings' %}" {% if active_nav == 'earnings' %}aria-current="page"{% endif %}>
+          <span>₹</span>My Earnings{% if active_nav == 'earnings' %} <b>›</b>{% endif %}
+        </a>
+        <a class="{% if active_nav == 'orders' %}active{% endif %}" href="{% url 'material_provider:orders' %}" {% if active_nav == 'orders' %}aria-current="page"{% endif %}>
+          <span>🛒</span>Order Details{% if active_nav == 'orders' %} <b>›</b>{% endif %}
+        </a>
+        <a class="{% if active_nav == 'account_details' %}active{% endif %}" href="{% url 'material_provider:account_details' %}" {% if active_nav == 'account_details' %}aria-current="page"{% endif %}>
+          <span>✎</span>Account Details{% if not has_account_details %}<b class="nav-count-pill">Required</b>{% elif active_nav == 'account_details' %} <b>›</b>{% endif %}
+        </a>
+        <a href="{% url 'public:catalog' %}">
+          <span>↗</span>Browse Catalog
+        </a>
+        <a href="{% url 'public:library' %}">
+          <span>★</span>My Library
+        </a>
+        {% if request.user.is_superuser or request.user.provider_profile.user_type == 'material_admin' %}
+          <a href="{% url 'material_admin:dashboard' %}"><span>★</span>Material Admin</a>
+        {% endif %}
+      </nav>
+      <div class="provider-sidebar-bottom">
+        <div class="provider-sidebar-art" aria-hidden="true"><span>📚</span><i>✦</i></div>
+        <p>Empowering education<br>with quality materials</p>
+        <form method="post" action="{% url 'public:logout' %}">
+          {% csrf_token %}
+          <button type="submit"><span>⇥</span>Logout</button>
+        </form>
+      </div>
+    </aside>
+
+    <main class="provider-main">
+      <header class="provider-topbar">
+        {% block topbar_search %}
+          <form class="provider-search" method="get" action="{% url 'material_provider:dashboard' %}">
+            <span aria-hidden="true">⌕</span>
+            <label class="sr-only" for="dashboard-search">Search your materials</label>
+            <input id="dashboard-search" type="search" name="q" value="{{ search_query|default:'' }}" placeholder="Search here...">
+          </form>
+        {% endblock %}
+        <div class="provider-user">
+          <span class="provider-bell" aria-hidden="true">♧<i></i></span>
+          <span class="provider-avatar" aria-hidden="true">{{ provider_name|first|upper }}</span>
+          <span><strong>{{ provider_name }}</strong><small>Material Provider</small></span>
+        </div>
+      </header>
+
+      {% if messages %}
+        <div class="provider-messages" aria-live="polite">
+          {% for message in messages %}<p class="notice notice-{{ message.tags }}">{{ message }}</p>{% endfor %}
+        </div>
+      {% endif %}
+
+      {% if not has_account_details and active_nav != 'account_details' %}
+        <div class="provider-account-alert">
+          <div>
+            <strong>Account Details Required</strong>
+            <p>Add your bank account or UPI payout details to start providing new study materials.</p>
+          </div>
+          <a class="provider-add-button" href="{% url 'material_provider:account_details' %}">Add Account Details →</a>
+        </div>
+      {% endif %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</body>
+</html>

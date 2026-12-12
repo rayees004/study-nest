@@ -1,0 +1,134 @@
+{% extends "material_provider/base.html" %}
+
+{% block title %}Account Details — StudyNest{% endblock %}
+
+{% block content %}
+<div class="provider-form-wrapper admin-form-wrap">
+  <header class="form-header-bar">
+    <a class="provider-back-btn" href="{% url 'material_provider:dashboard' %}">
+      <span aria-hidden="true">←</span> Back to dashboard
+    </a>
+    {% if has_account_details %}
+      <span class="added-by-badge">✓ Verified · Ready to provide materials</span>
+    {% else %}
+      <span class="status-pill status-pending">Required before adding new materials</span>
+    {% endif %}
+  </header>
+
+  <section class="provider-form-card">
+    <div class="form-title-area">
+      <div class="title-icon-badge" aria-hidden="true"><span>✎</span></div>
+      <div>
+        <span class="eyebrow eyebrow-dark">PROVIDER ACCOUNT &amp; PAYOUT DETAILS</span>
+        <h1>Account Details</h1>
+        <p>Add your contact and bank/UPI payout details. Only providers with saved account details can provide new study materials.</p>
+      </div>
+    </div>
+
+    {% if form.non_field_errors %}
+      <div class="form-non-field-errors">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <form method="post" class="provider-enhanced-form" novalidate>
+      {% csrf_token %}
+
+      <section class="form-section">
+        <div class="section-title-row">
+          <span class="section-num">1</span>
+          <div>
+            <h2>Contact &amp; Profile Details</h2>
+            <p>Your display name, phone number, and academic specialization</p>
+          </div>
+        </div>
+
+        <div class="form-row two-cols">
+          <div class="form-group">
+            <label for="{{ form.full_name.id_for_label }}">{{ form.full_name.label }} <span class="required-star">*</span></label>
+            {{ form.full_name }}
+            {% if form.full_name.errors %}<div class="field-error">{{ form.full_name.errors }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.phone.id_for_label }}">{{ form.phone.label }} <span class="required-star">*</span></label>
+            {{ form.phone }}
+            {% if form.phone.errors %}<div class="field-error">{{ form.phone.errors }}</div>{% endif %}
+          </div>
+        </div>
+
+        <div class="form-row two-cols">
+          <div class="form-group">
+            <label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+            {{ form.email }}
+            {% if form.email.errors %}<div class="field-error">{{ form.email.errors }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.specialization.id_for_label }}">{{ form.specialization.label }}</label>
+            {{ form.specialization }}
+            {% if form.specialization.errors %}<div class="field-error">{{ form.specialization.errors }}</div>{% endif %}
+          </div>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div class="section-title-row">
+          <span class="section-num">2</span>
+          <div>
+            <h2>Bank &amp; UPI Payout Account</h2>
+            <p>Provide your Bank Account details, UPI ID, or both to receive payouts</p>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="{{ form.account_holder_name.id_for_label }}">{{ form.account_holder_name.label }} <span class="required-star">*</span></label>
+          {{ form.account_holder_name }}
+          {% if form.account_holder_name.errors %}<div class="field-error">{{ form.account_holder_name.errors }}</div>{% endif %}
+        </div>
+
+        <div class="form-row two-cols">
+          <div class="form-group">
+            <label for="{{ form.bank_name.id_for_label }}">{{ form.bank_name.label }}</label>
+            {{ form.bank_name }}
+            {% if form.bank_name.errors %}<div class="field-error">{{ form.bank_name.errors }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.account_number.id_for_label }}">{{ form.account_number.label }}</label>
+            {{ form.account_number }}
+            {% if form.account_number.errors %}<div class="field-error">{{ form.account_number.errors }}</div>{% endif %}
+          </div>
+        </div>
+
+        <div class="form-row two-cols">
+          <div class="form-group">
+            <label for="{{ form.ifsc_code.id_for_label }}">{{ form.ifsc_code.label }}</label>
+            {{ form.ifsc_code }}
+            {% if form.ifsc_code.errors %}<div class="field-error">{{ form.ifsc_code.errors }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.upi_id.id_for_label }}">{{ form.upi_id.label }}</label>
+            {{ form.upi_id }}
+            {% if form.upi_id.errors %}<div class="field-error">{{ form.upi_id.errors }}</div>{% endif %}
+          </div>
+        </div>
+
+        {% if profile.payout_details %}
+          <div class="pricing-summary-card">
+            <div class="summary-item">
+              <span class="summary-label">Saved Payout Summary:</span>
+              <strong>{{ profile.payout_details }}</strong>
+            </div>
+          </div>
+        {% endif %}
+      </section>
+
+      <div class="form-footer-actions">
+        {% if has_account_details %}
+          <a class="button button-outline form-cancel-btn" href="{% url 'material_provider:add_material' %}">+ Provide New Material</a>
+        {% endif %}
+        <button class="button button-primary submit-main-btn" type="submit">
+          <span>Save Account Details</span>
+          <span aria-hidden="true">→</span>
+        </button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

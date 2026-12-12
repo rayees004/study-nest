@@ -7,7 +7,12 @@ from django.test import TestCase
 from django.urls import reverse
 from PIL import Image
 
-from .models import MaterialProviderProfile, Purchase, StudyMaterial
+from .models import (
+    MaterialProviderProfile,
+    ProviderPayout,
+    Purchase,
+    StudyMaterial,
+)
 
 
 class StudentMaterialTests(TestCase):
@@ -191,6 +196,10 @@ class MaterialProviderDashboardTests(TestCase):
         MaterialProviderProfile.objects.create(
             user=self.user,
             user_type="material_provider",
+            phone="+91 98765 43210",
+            account_holder_name="Provider User",
+            upi_id="provider@upi",
+            payout_details="UPI: provider@upi",
         )
         self.material = StudyMaterial.objects.create(
             title="Biology notes",
@@ -438,3 +447,175 @@ class MaterialProviderDashboardTests(TestCase):
         response = self.client.get(reverse("material_provider:dashboard"))
 
         self.assertRedirects(response, reverse("public:catalog"))
+
+    def test_provider_sidebar_removes_old_links_and_shows_new_pages(self):
+        dashboard = self.client.get(reverse("material_provider:dashboard"))
+        self.assertContains(dashboard, reverse("material_provider:earnings"))
+        self.assertContains(dashboard, reverse("material_provider:orders"))
+        self.assertContains(
+            dashboard, reverse("material_provider:account_details")
+        )
+        self.assertContains(dashboard, "My Earnings")
+        self.assertContains(dashboard, "Order Details")
+        self.assertContains(dashboard, "Account Details")
+        self.assertNotContains(dashboard, 'href="#sales"')
+        self.assertNotContains(dashboard, 'href="#students"')
+        self.assertNotContains(dashboard, 'href="#orders"')
+        self.assertNotContains(dashboard, ">Reports<")
+        self.assertNotContains(dashboard, ">Students<")
+
+    def test_provider_must_add_account_details_before_providing_new_materials(self):
+        fresh_provider = get_user_model().objects.create_user(
+            username="fresh_provider",
+            password="a-safe-test-password",
+        )
+        profile = MaterialProviderProfile.objects.create(
+            user=fresh_provider,
+            user_type="material_provider",
+        )
+        self.assertFalse(profile.has_account_details)
+        self.client.force_login(fresh_provider)
+
+        # GET and POST to add_material are blocked until account details are saved
+        get_add = self.client.get(reverse("material_provider:add_material"))
+        self.assertRedirects(
+            get_add, reverse("material_provider:account_details")
+        )
+        post_add = self.client.post(
+            reverse("material_provider:add_material"),
+            {
+                "title": "Blocked Material",
+                "subject": "__new__",
+                "new_subject": "Physics",
+                "class_level": "Class 10",
+                "description": "Should not save without account details",
+                "price": "99.00",
+                "offer_percentage": "0",
+            },
+        )
+        self.assertRedirects(
+            post_add, reverse("material_provider:account_details")
+        )
+        self.assertFalse(
+            StudyMaterial.objects.filter(title="Blocked Material").exists()
+        )
+
+        # Missing both bank and UPI fails validation
+        invalid_account = self.client.post(
+            reverse("material_provider:account_details"),
+            {
+                "full_name": "Fresh Provider",
+                "phone": "+91 90000 00001",
+                "account_holder_name": "Fresh Provider",
+            },
+        )
+        self.assertEqual(invalid_account.status_code, 200)
+        profile.refresh_from_db()
+        self.assertFalse(profile.has_account_details)
+
+        # Partial bank details fails validation
+        partial_bank = self.client.post(
+            reverse("material_provider:account_details"),
+            {
+                "full_name": "Fresh Provider",
+                "phone": "+91 90000 00001",
+                "account_holder_name": "Fresh Provider",
+                "bank_name": "HDFC Bank",
+            },
+        )
+        self.assertEqual(partial_bank.status_code, 200)
+
+        # Saving complete bank + UPI details unlocks providing new materials
+        valid_account = self.client.post(
+            reverse("material_provider:account_details"),
+            {
+                "full_name": "Fresh Provider",
+                "email": "fresh@example.com",
+                "phone": "+91 90000 00001",
+                "specialization": "Mathematics",
+                "account_holder_name": "Fresh Provider",
+                "bank_name": "HDFC Bank",
+                "account_number": "123456789012",
+                "ifsc_code": "hdfc0001234",
+                "upi_id": "fresh@okaxis",
+            },
+        )
+        self.assertRedirects(
+            valid_account, reverse("material_provider:account_details")
+        )
+        profile.refresh_from_db()
+        self.assertTrue(profile.has_account_details)
+        self.assertIn("HDFC Bank", profile.payout_details)
+        self.assertIn("fresh@okaxis", profile.payout_details)
+
+        # Now add_material succeeds
+        allowed_add = self.client.post(
+            reverse("material_provider:add_material"),
+            {
+                "title": "Allowed Algebra Notes",
+                "subject": "__new__",
+                "new_subject": "Mathematics",
+                "class_level": "Class 10",
+                "description": "Unlocked after account details",
+                "price": "150.00",
+                "offer_percentage": "0",
+            },
+        )
+        self.assertRedirects(
+            allowed_add, reverse("material_provider:materials")
+        )
+        self.assertTrue(
+            StudyMaterial.objects.filter(
+                title="Allowed Algebra Notes", provider=fresh_provider
+            ).exists()
+        )
+
+    def test_provider_my_earnings_and_order_details_pages(self):
+        ProviderPayout.objects.create(
+            provider=self.user,
+            amount=Decimal("40.00"),
+            payment_method="upi",
+            reference_id="UTR-40",
+            status="paid",
+        )
+        other_provider = get_user_model().objects.create_user(
+            username="other_prov_orders",
+            password="a-safe-test-password",
+        )
+        other_mat = StudyMaterial.objects.create(
+            title="Hidden Other Material",
+            subject="Geography",
+            class_level="Class 9",
+            description="Not owned",
+            price="200.00",
+            provider=other_provider,
+        )
+        Purchase.objects.create(
+            student=self.student,
+            material=other_mat,
+            price_at_purchase="200.00",
+        )
+
+        earnings_resp = self.client.get(reverse("material_provider:earnings"))
+        self.assertEqual(earnings_resp.status_code, 200)
+        self.assertEqual(
+            earnings_resp.context["summary"]["credited_earnings"],
+            Decimal("100.00"),
+        )
+        self.assertEqual(
+            earnings_resp.context["payout_stats"]["paid_out"],
+            Decimal("40.00"),
+        )
+        self.assertEqual(
+            earnings_resp.context["available_credit"], Decimal("60.00")
+        )
+        self.assertContains(earnings_resp, "Biology notes")
+        self.assertContains(earnings_resp, "UTR-40")
+        self.assertNotContains(earnings_resp, "Hidden Other Material")
+
+        orders_resp = self.client.get(reverse("material_provider:orders"))
+        self.assertEqual(orders_resp.status_code, 200)
+        self.assertEqual(orders_resp.context["summary"]["total_orders"], 1)
+        self.assertContains(orders_resp, "Biology notes")
+        self.assertContains(orders_resp, "buyer")
+        self.assertNotContains(orders_resp, "Hidden Other Material")

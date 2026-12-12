@@ -1,0 +1,154 @@
+{% extends "material_provider/base.html" %}
+
+{% block title %}Order Details — StudyNest{% endblock %}
+
+{% block topbar_search %}
+  <form class="provider-search" method="get" action="{% url 'material_provider:orders' %}">
+    <span aria-hidden="true">⌕</span>
+    <label class="sr-only" for="orders-search">Search orders</label>
+    <input id="orders-search" type="search" name="q" value="{{ search_query }}" placeholder="Search by material, buyer, Razorpay payment ID...">
+    <input type="hidden" name="material" value="{{ selected_material }}">
+    <input type="hidden" name="method" value="{{ selected_method }}">
+    <input type="hidden" name="status" value="{{ selected_status }}">
+  </form>
+{% endblock %}
+
+{% block content %}
+<section class="provider-welcome">
+  <div>
+    <h1>Order Details</h1>
+    <p>Review every student purchase of your study materials, payment methods, and net credits.</p>
+  </div>
+  <a class="provider-add-button" href="{% url 'material_provider:earnings' %}">My Earnings →</a>
+</section>
+
+<section class="provider-stats" aria-label="Order summary statistics">
+  <article class="provider-stat">
+    <span class="stat-icon">🛒</span>
+    <div>
+      <p>Matching Orders</p>
+      <strong>{{ summary.total_orders }}</strong>
+      <small>{{ summary.completed_orders }} completed</small>
+    </div>
+  </article>
+  <article class="provider-stat">
+    <span class="stat-icon">₹</span>
+    <div>
+      <p>Completed Sales</p>
+      <strong>₹{{ summary.gross_sales|floatformat:2 }}</strong>
+      <small>Total paid by buyers</small>
+    </div>
+  </article>
+  <article class="provider-stat">
+    <span class="stat-icon">▣</span>
+    <div>
+      <p>Credited to You</p>
+      <strong>₹{{ summary.provider_credited|floatformat:2 }}</strong>
+      <small>After admin commission</small>
+    </div>
+  </article>
+  <article class="provider-stat">
+    <span class="stat-icon">▤</span>
+    <div>
+      <p>Materials Listed</p>
+      <strong>{{ provider_materials|length }}</strong>
+      <small>Available for filter</small>
+    </div>
+  </article>
+</section>
+
+<section class="provider-panel admin-section-panel">
+  <div class="provider-panel-heading">
+    <h2><span>🛒</span>All Material Orders ({{ orders|length }})</h2>
+  </div>
+
+  <form class="provider-material-filters" method="get" action="{% url 'material_provider:orders' %}">
+    <input type="hidden" name="q" value="{{ search_query }}">
+    <label>
+      <span class="sr-only">Filter by material</span>
+      <select name="material" aria-label="Filter by material">
+        <option value="">All materials</option>
+        {% for mat in provider_materials %}
+          <option value="{{ mat.id }}" {% if selected_material == mat.id|stringformat:"s" %}selected{% endif %}>{{ mat.title }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      <span class="sr-only">Filter by payment method</span>
+      <select name="method" aria-label="Filter by payment method">
+        <option value="">All payment methods</option>
+        {% for code, label in payment_methods %}
+          <option value="{{ code }}" {% if selected_method == code %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      <span class="sr-only">Filter by payment status</span>
+      <select name="status" aria-label="Filter by payment status">
+        <option value="">All statuses</option>
+        {% for code, label in payment_statuses %}
+          <option value="{{ code }}" {% if selected_status == code %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit">Filter orders</button>
+    {% if search_query or selected_material or selected_method or selected_status %}
+      <a href="{% url 'material_provider:orders' %}">Clear filters</a>
+    {% endif %}
+  </form>
+
+  {% if orders %}
+    <div class="provider-material-table-wrap">
+      <table class="provider-material-table admin-table">
+        <thead>
+          <tr>
+            <th>Order #</th>
+            <th>Date</th>
+            <th>Buyer</th>
+            <th>Material</th>
+            <th>Payment Method</th>
+            <th>Sale Amount</th>
+            <th>Admin Commission</th>
+            <th>Your Credit</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for order in orders %}
+            <tr>
+              <td>#{{ order.pk }}</td>
+              <td>{{ order.purchased_at|date:"M j, Y H:i" }}</td>
+              <td>
+                <strong>{{ order.student.get_full_name|default:order.student.username }}</strong>
+                <div class="table-subtext">@{{ order.student.username }}</div>
+              </td>
+              <td>
+                <div class="provider-material-name">{{ order.material.title }}</div>
+                <div class="table-subtext">{{ order.material.subject }} · {{ order.material.class_level }}</div>
+              </td>
+              <td>
+                <span class="method-pill">{{ order.get_payment_method_display }}</span>
+                {% if order.razorpay_payment_id %}
+                  <div class="table-subtext">{{ order.razorpay_payment_id }}</div>
+                {% endif %}
+              </td>
+              <td>₹{{ order.price_at_purchase|floatformat:2 }}</td>
+              <td>
+                ₹{{ order.admin_commission_amount|floatformat:2 }}
+                <div class="table-subtext">{{ order.commission_rate_at_purchase }}%</div>
+              </td>
+              <td><strong class="text-income">+₹{{ order.provider_credit_amount|floatformat:2 }}</strong></td>
+              <td><span class="status-pill status-{{ order.payment_status }}">{{ order.get_payment_status_display }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="provider-material-empty">
+      <span class="empty-icon" aria-hidden="true">🛒</span>
+      <p>No orders match these filters yet.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -32,6 +32,11 @@ class MaterialProviderProfile(models.Model):
     )
     phone = models.CharField(max_length=30, blank=True)
     specialization = models.CharField(max_length=120, blank=True)
+    account_holder_name = models.CharField(max_length=120, blank=True)
+    bank_name = models.CharField(max_length=120, blank=True)
+    account_number = models.CharField(max_length=50, blank=True)
+    ifsc_code = models.CharField(max_length=20, blank=True)
+    upi_id = models.CharField(max_length=100, blank=True)
     payout_details = models.CharField(max_length=255, blank=True)
     commission_rate = models.PositiveSmallIntegerField(
         default=0,
@@ -42,6 +47,20 @@ class MaterialProviderProfile(models.Model):
 
     def __str__(self):
         return f"{self.user} · {self.get_user_type_display()}"
+
+    @property
+    def has_account_details(self):
+        has_bank = bool(
+            self.account_holder_name.strip()
+            and self.bank_name.strip()
+            and self.account_number.strip()
+            and self.ifsc_code.strip()
+        )
+        has_upi = bool(
+            self.account_holder_name.strip() and self.upi_id.strip()
+        )
+        has_legacy_payout = bool(self.payout_details.strip())
+        return has_bank or has_upi or has_legacy_payout
 
 
 class StudyMaterial(models.Model):
