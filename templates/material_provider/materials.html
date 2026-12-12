@@ -25,6 +25,9 @@
         <a href="{% url 'material_provider:dashboard' %}#sales"><span>▥</span>Reports</a>
         <a href="{% url 'material_provider:dashboard' %}#students"><span>♧</span>Students</a>
         <a href="{% url 'material_provider:dashboard' %}#orders"><span>🛒</span>Orders</a>
+        {% if request.user.is_superuser or request.user.provider_profile.user_type == 'material_admin' %}
+          <a href="{% url 'material_admin:dashboard' %}"><span>★</span>Material Admin</a>
+        {% endif %}
       </nav>
       <div class="provider-sidebar-bottom">
         <div class="provider-sidebar-art" aria-hidden="true"><span>📚</span><i>✦</i></div>

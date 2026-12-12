@@ -1,0 +1,309 @@
+{% extends "material_admin/base.html" %}
+
+{% block title %}{{ provider_summary.display_name }} — Material Admin{% endblock %}
+
+{% block content %}
+<div class="admin-breadcrumb-row">
+  <a class="provider-back-btn" href="{% url 'material_admin:providers' %}">← Back to providers</a>
+  <div class="table-actions">
+    <a class="provider-btn-edit" href="{% url 'material_admin:edit_provider' provider_user.id %}">✎ Edit Provider Details</a>
+    <a class="provider-add-button" href="{% url 'material_admin:add_material' %}?provider={{ provider_user.id }}">+ Add Material for Provider</a>
+  </div>
+</div>
+
+<section class="provider-welcome admin-detail-hero">
+  <div>
+    <div class="admin-hero-title-line">
+      <h1>{{ provider_summary.display_name }}</h1>
+      {% if provider_summary.is_added_by_me %}<span class="added-by-badge">Added by you</span>{% endif %}
+      <span class="provider-material-status {% if not provider_user.is_active %}is-unpublished{% endif %}">
+        <span class="status-dot" aria-hidden="true"></span>{% if provider_user.is_active %}Active{% else %}Inactive{% endif %}
+      </span>
+    </div>
+    <p>@{{ provider_user.username }} · {{ profile.specialization|default:"Material Provider" }} · Added by {% if profile.added_by %}{{ profile.added_by.get_full_name|default:profile.added_by.username }}{% else %}Self-registered{% endif %}</p>
+  </div>
+</section>
+
+<section class="provider-stats" aria-label="Provider income and sales statistics">
+  <article class="provider-stat">
+    <span class="stat-icon">🛒</span>
+    <div>
+      <p>Total Sales</p>
+      <strong>₹{{ provider_summary.gross_sales|floatformat:0 }}</strong>
+      <small>{{ provider_summary.sales_count }} orders · {{ provider_summary.materials_count }} materials</small>
+    </div>
+  </article>
+  <article class="provider-stat">
+    <span class="stat-icon">₹</span>
+    <div>
+      <p>Provider Income</p>
+      <strong>₹{{ provider_summary.net_income|floatformat:0 }}</strong>
+      <small>Commission: {{ provider_summary.commission_rate }}% (₹{{ provider_summary.commission_amount|floatformat:0 }})</small>
+    </div>
+  </article>
+  <article class="provider-stat">
+    <span class="stat-icon">✓</span>
+    <div>
+      <p>Total Paid Out</p>
+      <strong>₹{{ provider_summary.paid_out|floatformat:0 }}</strong>
+      <small>Pending scheduled: ₹{{ provider_summary.pending_payouts|floatformat:0 }}</small>
+    </div>
+  </article>
+  <article class="provider-stat">
+    <span class="stat-icon">▣</span>
+    <div>
+      <p>Balance Due</p>
+      <strong>₹{{ provider_summary.balance_due|floatformat:0 }}</strong>
+      <small>Remaining payable to provider</small>
+    </div>
+  </article>
+</section>
+
+<section class="provider-content-grid admin-detail-split">
+  <article class="provider-panel">
+    <div class="provider-panel-heading">
+      <h2><span>✎</span>Material Admin Provided Details</h2>
+      <a href="{% url 'material_admin:edit_provider' provider_user.id %}">Edit details →</a>
+    </div>
+    <div class="admin-details-grid admin-details-two-col">
+      <div class="admin-detail-item">
+        <small>Full Name</small>
+        <strong>{{ provider_summary.display_name }}</strong>
+      </div>
+      <div class="admin-detail-item">
+        <small>Username</small>
+        <strong>@{{ provider_user.username }}</strong>
+      </div>
+      <div class="admin-detail-item">
+        <small>Email Address</small>
+        <strong>{{ provider_user.email|default:"Not provided" }}</strong>
+      </div>
+      <div class="admin-detail-item">
+        <small>Phone Number</small>
+        <strong>{{ profile.phone|default:"Not provided" }}</strong>
+      </div>
+      <div class="admin-detail-item">
+        <small>Subject Specialization</small>
+        <strong>{{ profile.specialization|default:"Not provided" }}</strong>
+      </div>
+      <div class="admin-detail-item">
+        <small>Commission Rate</small>
+        <strong>{{ profile.commission_rate }}% platform fee</strong>
+      </div>
+      <div class="admin-detail-item admin-detail-wide">
+        <small>Payout Account Details (UPI / Bank)</small>
+        <strong>{{ profile.payout_details|default:"Not provided" }}</strong>
+      </div>
+      <div class="admin-detail-item admin-detail-wide">
+        <small>Admin Notes &amp; Provided Details</small>
+        <p>{{ profile.provided_details|default:"No extra onboarding details provided yet." }}</p>
+      </div>
+      <div class="admin-detail-item">
+        <small>Added By</small>
+        <strong>{% if profile.added_by %}{{ profile.added_by.get_full_name|default:profile.added_by.username }}{% else %}Self-registered{% endif %}</strong>
+      </div>
+      <div class="admin-detail-item">
+        <small>Added On</small>
+        <strong>{{ profile.created_at|date:"M j, Y" }}</strong>
+      </div>
+    </div>
+  </article>
+
+  <article class="provider-panel">
+    <div class="provider-panel-heading">
+      <h2><span>▣</span>Handle Provider Payment</h2>
+      {% if provider_summary.balance_due > 0 %}
+        <button type="button" class="provider-btn-toggle btn-publish" id="fill-due-btn" data-due="{{ provider_summary.balance_due }}">
+          Fill Due (₹{{ provider_summary.balance_due|floatformat:0 }})
+        </button>
+      {% endif %}
+    </div>
+    <form method="post" class="admin-compact-form">
+      {% csrf_token %}
+      {% for field in payout_form %}
+        {% if not field.is_hidden and field.name != 'provider' %}
+          <div class="form-group">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}<div class="field-error">{{ field.errors }}</div>{% endif %}
+          </div>
+        {% endif %}
+      {% endfor %}
+      <button type="submit" class="button button-primary admin-full-btn">Record Payout →</button>
+    </form>
+  </article>
+</section>
+
+<section class="provider-panel admin-section-panel">
+  <div class="provider-panel-heading">
+    <h2><span>▤</span>Materials Provided by {{ provider_summary.display_name }} ({{ provider_materials|length }})</h2>
+    <a class="provider-add-button" href="{% url 'material_admin:add_material' %}?provider={{ provider_user.id }}">+ Add material</a>
+  </div>
+  {% if provider_materials %}
+    <div class="provider-material-grid">
+      {% for material in provider_materials %}
+        <article class="provider-material-card">
+          <div class="provider-material-cover">
+            {% if material.cover_image_file %}
+              <img src="{{ material.cover_image_file.url }}" alt="{{ material.title }} cover">
+            {% elif material.cover_image %}
+              <img src="{{ material.cover_image }}" alt="{{ material.title }} cover">
+            {% else %}
+              <div class="provider-cover-placeholder">
+                <span class="placeholder-icon" aria-hidden="true">📚</span>
+                <span class="placeholder-subject">{{ material.subject }}</span>
+              </div>
+            {% endif %}
+            {% if material.offer_percentage %}<span class="offer-pill">{{ material.offer_percentage }}% OFF</span>{% endif %}
+            <span class="provider-material-status {% if not material.is_published %}is-unpublished{% endif %}">
+              <span class="status-dot" aria-hidden="true"></span>{% if material.is_published %}Published{% else %}Unpublished{% endif %}
+            </span>
+          </div>
+          <div class="provider-material-card-content">
+            <div class="card-meta">
+              <span>{{ material.subject }}</span>
+              <span class="meta-dot" aria-hidden="true">·</span>
+              <span>{{ material.class_level }}</span>
+            </div>
+            <h3 title="{{ material.title }}">{{ material.title }}</h3>
+            <p class="provider-material-description">{{ material.description|truncatewords:16 }}</p>
+            <div class="admin-card-provider-row">
+              <span>Sales: <strong>{{ material.sales_count }}</strong></span>
+              <span class="sales-chip">Revenue: ₹{{ material.gross_revenue|floatformat:0 }}</span>
+            </div>
+            <div class="provider-material-price">
+              {% if material.offer_percentage %}<del>₹{{ material.price|floatformat:0 }}</del>{% endif %}
+              <strong>₹{{ material.sale_price|floatformat:0 }}</strong>
+            </div>
+            <div class="provider-material-actions">
+              <a class="provider-btn-edit" href="{% url 'material_admin:edit_material' material.id %}">✎ Edit material</a>
+              <form method="post" action="{% url 'material_admin:toggle_material_published' material.id %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'material_admin:provider_detail' provider_user.id %}">
+                <button type="submit" class="provider-btn-toggle {% if material.is_published %}btn-unpublish{% else %}btn-publish{% endif %}">
+                  {% if material.is_published %}Unpublish{% else %}Publish{% endif %}
+                </button>
+              </form>
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="provider-material-empty">
+      <span class="empty-icon" aria-hidden="true">▤</span>
+      <p>This provider does not have any study materials yet.</p>
+    </div>
+  {% endif %}
+</section>
+
+<section class="provider-panel admin-section-panel">
+  <div class="provider-panel-heading">
+    <h2><span>▣</span>Payout History</h2>
+    <span class="provider-period">{{ payouts|length }} payouts</span>
+  </div>
+  {% if payouts %}
+    <div class="provider-material-table-wrap">
+      <table class="provider-material-table admin-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Method</th>
+            <th>Reference</th>
+            <th>Handled By</th>
+            <th>Amount</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for payout in payouts %}
+            <tr>
+              <td>{{ payout.created_at|date:"M j, Y H:i" }}</td>
+              <td>{{ payout.get_payment_method_display }}</td>
+              <td>{{ payout.reference_id|default:"—" }}</td>
+              <td>{% if payout.handled_by %}{{ payout.handled_by.username }}{% else %}—{% endif %}</td>
+              <td><strong>₹{{ payout.amount|floatformat:2 }}</strong></td>
+              <td>
+                <span class="status-pill status-{{ payout.status }}">{{ payout.get_status_display }}</span>
+              </td>
+              <td>
+                {% if payout.status == "pending" %}
+                  <div class="table-actions">
+                    <form method="post" action="{% url 'material_admin:update_payout_status' payout.id %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="status" value="paid">
+                      <input type="hidden" name="next" value="{% url 'material_admin:provider_detail' provider_user.id %}">
+                      <button type="submit" class="provider-btn-toggle btn-publish">Mark Paid</button>
+                    </form>
+                    <form method="post" action="{% url 'material_admin:update_payout_status' payout.id %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="status" value="cancelled">
+                      <input type="hidden" name="next" value="{% url 'material_admin:provider_detail' provider_user.id %}">
+                      <button type="submit" class="provider-btn-toggle btn-unpublish">Cancel</button>
+                    </form>
+                  </div>
+                {% else %}
+                  <span class="table-subtext">{% if payout.paid_at %}Paid {{ payout.paid_at|date:"M j" }}{% else %}Closed{% endif %}</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="provider-material-empty"><p>No payouts recorded for this provider yet.</p></div>
+  {% endif %}
+</section>
+
+<section class="provider-panel admin-section-panel">
+  <div class="provider-panel-heading">
+    <h2><span>🛒</span>Recent Material Sales</h2>
+    <span class="provider-period">{{ recent_orders|length }} recent orders</span>
+  </div>
+  {% if recent_orders %}
+    <div class="provider-material-table-wrap">
+      <table class="provider-material-table admin-table">
+        <thead>
+          <tr>
+            <th>Order</th>
+            <th>Student</th>
+            <th>Material</th>
+            <th>Date</th>
+            <th>Amount</th>
+            <th>Payment Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for order in recent_orders %}
+            <tr>
+              <td>#{{ order.pk }}</td>
+              <td>{{ order.student.username }}</td>
+              <td class="provider-material-name">{{ order.material.title }}</td>
+              <td>{{ order.purchased_at|date:"M j, Y H:i" }}</td>
+              <td><strong>₹{{ order.price_at_purchase|floatformat:2 }}</strong></td>
+              <td><span class="status-pill status-{{ order.payment_status }}">{{ order.get_payment_status_display }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="provider-material-empty"><p>No student purchases recorded for this provider's materials yet.</p></div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const fillBtn = document.getElementById("fill-due-btn");
+  const amountInput = document.getElementById("id_amount");
+  if (fillBtn && amountInput) {
+    fillBtn.addEventListener("click", function () {
+      amountInput.value = this.dataset.due;
+      amountInput.focus();
+    });
+  }
+</script>
+{% endblock %}

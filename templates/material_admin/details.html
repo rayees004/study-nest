@@ -1,0 +1,158 @@
+{% extends "material_admin/base.html" %}
+
+{% block title %}Material Admin Details — StudyNest{% endblock %}
+
+{% block content %}
+<section class="provider-welcome">
+  <div>
+    <h1>Material Admin Provided Details</h1>
+    <p>View and update your material admin profile details and review every provider you onboarded.</p>
+  </div>
+  <a class="provider-add-button" href="{% url 'material_admin:add_provider' %}">+ Add Material Provider</a>
+</section>
+
+<section class="provider-stats" aria-label="Material admin contribution totals">
+  <article class="provider-stat">
+    <span class="stat-icon">♧</span>
+    <div>
+      <p>Providers You Added</p>
+      <strong>{{ added_totals.providers_count }}</strong>
+      <small>Under your admin management</small>
+    </div>
+  </article>
+  <article class="provider-stat">
+    <span class="stat-icon">▤</span>
+    <div>
+      <p>Materials by Added Providers</p>
+      <strong>{{ added_totals.materials_count }}</strong>
+      <small>{{ added_totals.published_materials_count }} published</small>
+    </div>
+  </article>
+  <article class="provider-stat">
+    <span class="stat-icon">🛒</span>
+    <div>
+      <p>Added Providers' Total Sales</p>
+      <strong>₹{{ added_totals.gross_sales|floatformat:0 }}</strong>
+      <small>{{ added_totals.sales_count }} orders · ₹{{ added_totals.net_income|floatformat:0 }} income</small>
+    </div>
+  </article>
+  <article class="provider-stat">
+    <span class="stat-icon">▣</span>
+    <div>
+      <p>Payouts You Handled</p>
+      <strong>₹{{ handled_payouts.paid_total|floatformat:0 }}</strong>
+      <small>{{ handled_payouts.paid_count }} completed of {{ handled_payouts.total_count }} payouts</small>
+    </div>
+  </article>
+</section>
+
+<section class="provider-content-grid admin-detail-split">
+  <article class="provider-panel">
+    <div class="provider-panel-heading">
+      <h2><span>★</span>Your Saved Material Admin Details</h2>
+      <span class="provider-period">@{{ admin_user.username }}</span>
+    </div>
+    <div class="admin-details-grid admin-details-two-col">
+      <div class="admin-detail-item">
+        <small>Full Name</small>
+        <strong>{{ admin_name }}</strong>
+      </div>
+      <div class="admin-detail-item">
+        <small>Account Role</small>
+        <strong>{% if profile %}{{ profile.get_user_type_display }}{% else %}Material Admin{% endif %}{% if admin_user.is_superuser %} (Superuser){% endif %}</strong>
+      </div>
+      <div class="admin-detail-item">
+        <small>Email Address</small>
+        <strong>{{ admin_user.email|default:"Not provided" }}</strong>
+      </div>
+      <div class="admin-detail-item">
+        <small>Contact Phone</small>
+        <strong>{{ profile.phone|default:"Not provided" }}</strong>
+      </div>
+      <div class="admin-detail-item">
+        <small>Role / Department</small>
+        <strong>{{ profile.specialization|default:"Material Admin" }}</strong>
+      </div>
+      <div class="admin-detail-item">
+        <small>Joined Date</small>
+        <strong>{{ admin_user.date_joined|date:"M j, Y" }}</strong>
+      </div>
+      <div class="admin-detail-item admin-detail-wide">
+        <small>Settlement / Office Contact Info</small>
+        <strong>{{ profile.payout_details|default:"Not provided" }}</strong>
+      </div>
+      <div class="admin-detail-item admin-detail-wide">
+        <small>Material Admin Provided Details &amp; Bio</small>
+        <p>{{ profile.provided_details|default:"No details added yet." }}</p>
+      </div>
+    </div>
+  </article>
+
+  <article class="provider-panel">
+    <div class="provider-panel-heading">
+      <h2><span>✎</span>Update Admin Details</h2>
+    </div>
+    <form method="post" class="admin-compact-form">
+      {% csrf_token %}
+      {% for field in form %}
+        <div class="form-group">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}<div class="field-error">{{ field.errors }}</div>{% endif %}
+        </div>
+      {% endfor %}
+      <button type="submit" class="button button-primary admin-full-btn">Save Admin Details →</button>
+    </form>
+  </article>
+</section>
+
+<section class="provider-panel admin-section-panel">
+  <div class="provider-panel-heading">
+    <h2><span>♧</span>Details Provided for Your Added Material Providers</h2>
+    <span class="provider-period">{{ added_rows|length }} added providers</span>
+  </div>
+  {% if added_rows %}
+    <div class="provider-material-table-wrap">
+      <table class="provider-material-table admin-table">
+        <thead>
+          <tr>
+            <th>Provider</th>
+            <th>Contact &amp; Specialization</th>
+            <th>Payout Account</th>
+            <th>Commission</th>
+            <th>Provided Details / Notes</th>
+            <th>Sales &amp; Income</th>
+            <th>Materials</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in added_rows %}
+            <tr>
+              <td>
+                <a class="provider-material-name" href="{% url 'material_admin:provider_detail' row.user.id %}">{{ row.display_name }}</a>
+                <div class="table-subtext">@{{ row.user.username }} · Added {{ row.profile.created_at|date:"M j, Y" }}</div>
+              </td>
+              <td>
+                <div>{{ row.user.email|default:"No email" }}</div>
+                <div class="table-subtext">{{ row.profile.phone|default:"No phone" }}{% if row.profile.specialization %} · {{ row.profile.specialization }}{% endif %}</div>
+              </td>
+              <td>{{ row.profile.payout_details|default:"Not provided" }}</td>
+              <td>{{ row.commission_rate }}%</td>
+              <td class="table-details-cell">{{ row.profile.provided_details|default:"—" }}</td>
+              <td>
+                <div>Sales: <strong>₹{{ row.gross_sales|floatformat:0 }}</strong> ({{ row.sales_count }})</div>
+                <div class="table-subtext">Income: ₹{{ row.net_income|floatformat:0 }} · Due: ₹{{ row.balance_due|floatformat:0 }}</div>
+              </td>
+              <td>{{ row.materials_count }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="provider-material-empty">
+      <p>No providers have been added by you yet.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

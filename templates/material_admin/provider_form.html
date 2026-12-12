@@ -1,0 +1,195 @@
+{% extends "material_admin/base.html" %}
+
+{% block title %}{% if is_edit %}Edit{% else %}Add{% endif %} Material Provider — Material Admin{% endblock %}
+
+{% block content %}
+<div class="provider-form-wrapper admin-form-wrap">
+  <header class="form-header-bar">
+    <a class="provider-back-btn" href="{% if is_edit %}{% url 'material_admin:provider_detail' provider_user.id %}{% else %}{% url 'material_admin:providers' %}{% endif %}">
+      <span aria-hidden="true">←</span> {% if is_edit %}Back to provider details{% else %}Back to providers{% endif %}
+    </a>
+    <span class="form-context-badge">
+      {% if is_edit %}Editing Provider: {{ provider_user.username }}{% else %}Onboarding New Provider{% endif %}
+    </span>
+  </header>
+
+  <section class="provider-form-card">
+    <div class="form-title-area">
+      <div class="title-icon-badge" aria-hidden="true"><span>♧</span></div>
+      <div>
+        <span class="eyebrow eyebrow-dark">MATERIAL PROVIDER MANAGEMENT</span>
+        <h1>{% if is_edit %}Edit Material Provider{% else %}Add New Material Provider{% endif %}</h1>
+        <p>{% if is_edit %}Update provider contact details, commission rate, payout account, and admin notes.{% else %}Create a material provider account and record all onboarding and payout details.{% endif %}</p>
+      </div>
+    </div>
+
+    {% if form.non_field_errors %}
+      <div class="form-non-field-errors">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <form method="post" class="provider-enhanced-form" novalidate>
+      {% csrf_token %}
+
+      <section class="form-section">
+        <div class="section-title-row">
+          <span class="section-num">1</span>
+          <div>
+            <h2>Account Credentials</h2>
+            <p>Login identity and contact email for the material provider</p>
+          </div>
+        </div>
+
+        <div class="form-row two-cols">
+          <div class="form-group">
+            <label for="{{ form.full_name.id_for_label }}">{{ form.full_name.label }} <span class="required-star">*</span></label>
+            {{ form.full_name }}
+            {% if form.full_name.errors %}<div class="field-error">{{ form.full_name.errors }}</div>{% endif %}
+          </div>
+          {% if not is_edit %}
+            <div class="form-group">
+              <label for="{{ form.username.id_for_label }}">{{ form.username.label }} <span class="required-star">*</span></label>
+              {{ form.username }}
+              {% if form.username.errors %}<div class="field-error">{{ form.username.errors }}</div>{% endif %}
+            </div>
+          {% else %}
+            <div class="form-group">
+              <label>Username</label>
+              <input type="text" class="form-input" value="{{ provider_user.username }}" disabled>
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="form-row two-cols">
+          <div class="form-group">
+            <label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+            {{ form.email }}
+            {% if form.email.errors %}<div class="field-error">{{ form.email.errors }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.phone.id_for_label }}">{{ form.phone.label }}</label>
+            {{ form.phone }}
+            {% if form.phone.errors %}<div class="field-error">{{ form.phone.errors }}</div>{% endif %}
+          </div>
+        </div>
+
+        {% if not is_edit %}
+          <div class="form-row two-cols">
+            <div class="form-group">
+              <label for="{{ form.password.id_for_label }}">{{ form.password.label }} <span class="required-star">*</span></label>
+              {{ form.password }}
+              {% if form.password.errors %}<div class="field-error">{{ form.password.errors }}</div>{% endif %}
+            </div>
+            <div class="form-group">
+              <label for="{{ form.confirm_password.id_for_label }}">{{ form.confirm_password.label }} <span class="required-star">*</span></label>
+              {{ form.confirm_password }}
+              {% if form.confirm_password.errors %}<div class="field-error">{{ form.confirm_password.errors }}</div>{% endif %}
+            </div>
+          </div>
+        {% else %}
+          <div class="form-group">
+            <label for="{{ form.new_password.id_for_label }}">{{ form.new_password.label }}</label>
+            {{ form.new_password }}
+            {% if form.new_password.errors %}<div class="field-error">{{ form.new_password.errors }}</div>{% endif %}
+          </div>
+        {% endif %}
+
+        <label class="checkbox-inline-row" for="{{ form.is_active.id_for_label }}">
+          {{ form.is_active }}
+          <span>{{ form.is_active.label }}</span>
+        </label>
+      </section>
+
+      <section class="form-section">
+        <div class="section-title-row">
+          <span class="section-num">2</span>
+          <div>
+            <h2>Provided Details &amp; Specialization</h2>
+            <p>Details recorded by the Material Admin for this provider</p>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="{{ form.specialization.id_for_label }}">{{ form.specialization.label }}</label>
+          {{ form.specialization }}
+          {% if form.specialization.errors %}<div class="field-error">{{ form.specialization.errors }}</div>{% endif %}
+        </div>
+
+        <div class="form-group">
+          <label for="{{ form.provided_details.id_for_label }}">{{ form.provided_details.label }}</label>
+          {{ form.provided_details }}
+          {% if form.provided_details.errors %}<div class="field-error">{{ form.provided_details.errors }}</div>{% endif %}
+          <small class="field-hint">Agreement terms, subject qualifications, or verification notes added by the Material Admin.</small>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div class="section-title-row">
+          <span class="section-num">3</span>
+          <div>
+            <h2>Commission &amp; Payment Handling</h2>
+            <p>Configure revenue split and payout destination for material sales</p>
+          </div>
+        </div>
+
+        <div class="form-row two-cols">
+          <div class="form-group">
+            <label for="{{ form.commission_rate.id_for_label }}">{{ form.commission_rate.label }}</label>
+            <div class="input-with-prefix">
+              <span class="input-prefix" aria-hidden="true">%</span>
+              {{ form.commission_rate }}
+            </div>
+            {% if form.commission_rate.errors %}<div class="field-error">{{ form.commission_rate.errors }}</div>{% endif %}
+            <small class="field-hint">0% means the provider keeps 100% of every sale.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="{{ form.payout_details.id_for_label }}">{{ form.payout_details.label }}</label>
+            {{ form.payout_details }}
+            {% if form.payout_details.errors %}<div class="field-error">{{ form.payout_details.errors }}</div>{% endif %}
+          </div>
+        </div>
+
+        <div class="pricing-summary-card">
+          <div class="summary-item">
+            <span class="summary-label">Sample ₹1,000 Sale:</span>
+            <strong id="commission-preview-fee">Admin Fee: ₹0</strong>
+          </div>
+          <div class="summary-item summary-highlight">
+            <span class="summary-label">Provider Income:</span>
+            <strong class="summary-final-price" id="commission-preview-provider">₹1000</strong>
+          </div>
+        </div>
+      </section>
+
+      <div class="form-footer-actions">
+        <a class="button button-outline form-cancel-btn" href="{% if is_edit %}{% url 'material_admin:provider_detail' provider_user.id %}{% else %}{% url 'material_admin:providers' %}{% endif %}">Cancel</a>
+        <button class="button button-primary submit-main-btn" type="submit">
+          <span>{% if is_edit %}Save Provider Details{% else %}Create Material Provider{% endif %}</span>
+          <span aria-hidden="true">→</span>
+        </button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const commissionInput = document.getElementById("id_commission_rate");
+  const feePreview = document.getElementById("commission-preview-fee");
+  const providerPreview = document.getElementById("commission-preview-provider");
+
+  function updateCommissionPreview() {
+    const rate = Math.min(100, Math.max(0, parseFloat(commissionInput ? commissionInput.value : 0) || 0));
+    const fee = Math.round(1000 * rate / 100);
+    const net = 1000 - fee;
+    if (feePreview) feePreview.textContent = "Admin Fee: ₹" + fee;
+    if (providerPreview) providerPreview.textContent = "₹" + net;
+  }
+
+  if (commissionInput) {
+    commissionInput.addEventListener("input", updateCommissionPreview);
+    updateCommissionPreview();
+  }
+</script>
+{% endblock %}

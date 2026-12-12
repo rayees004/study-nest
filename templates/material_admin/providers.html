@@ -1,0 +1,113 @@
+{% extends "material_admin/base.html" %}
+
+{% block title %}Material Providers — Material Admin{% endblock %}
+
+{% block topbar_search %}
+  <form class="provider-search" method="get" action="{% url 'material_admin:providers' %}">
+    <span aria-hidden="true">⌕</span>
+    <label class="sr-only" for="providers-search">Search providers</label>
+    <input id="providers-search" type="search" name="q" value="{{ search_query }}" placeholder="Search providers by name, username, specialization...">
+    <input type="hidden" name="scope" value="{{ scope }}">
+    <input type="hidden" name="status" value="{{ selected_status }}">
+  </form>
+{% endblock %}
+
+{% block content %}
+<section class="provider-welcome">
+  <div>
+    <h1>Material Providers</h1>
+    <p>Add new material providers, review their provided details, and track incomes and sales.</p>
+  </div>
+  <div class="admin-welcome-actions">
+    <div class="collection-switch" aria-label="Provider scope">
+      <a class="{% if scope == 'all' %}active{% endif %}" href="{% url 'material_admin:providers' %}?scope=all{% if search_query %}&q={{ search_query|urlencode }}{% endif %}">All ({{ all_totals.providers_count }})</a>
+      <a class="{% if scope == 'added' %}active{% endif %}" href="{% url 'material_admin:providers' %}?scope=added{% if search_query %}&q={{ search_query|urlencode }}{% endif %}">Added by Me ({{ added_totals.providers_count }})</a>
+    </div>
+    <a class="provider-add-button" href="{% url 'material_admin:add_provider' %}">+ Add Material Provider</a>
+  </div>
+</section>
+
+<section class="provider-stats" aria-label="Filtered provider totals">
+  <article class="provider-stat">
+    <span class="stat-icon">♧</span>
+    <div>
+      <p>Providers Shown</p>
+      <strong>{% if scope == 'added' %}{{ added_totals.providers_count }}{% else %}{{ all_totals.providers_count }}{% endif %}</strong>
+      <small>{{ added_totals.providers_count }} added by you</small>
+    </div>
+  </article>
+  <article class="provider-stat">
+    <span class="stat-icon">▤</span>
+    <div>
+      <p>Total Materials</p>
+      <strong>{% if scope == 'added' %}{{ added_totals.materials_count }}{% else %}{{ all_totals.materials_count }}{% endif %}</strong>
+      <small>{% if scope == 'added' %}{{ added_totals.published_materials_count }}{% else %}{{ all_totals.published_materials_count }}{% endif %} published</small>
+    </div>
+  </article>
+  <article class="provider-stat">
+    <span class="stat-icon">🛒</span>
+    <div>
+      <p>Total Sales</p>
+      <strong>₹{% if scope == 'added' %}{{ added_totals.gross_sales|floatformat:0 }}{% else %}{{ all_totals.gross_sales|floatformat:0 }}{% endif %}</strong>
+      <small>{% if scope == 'added' %}{{ added_totals.sales_count }}{% else %}{{ all_totals.sales_count }}{% endif %} completed orders</small>
+    </div>
+  </article>
+  <article class="provider-stat">
+    <span class="stat-icon">₹</span>
+    <div>
+      <p>Provider Incomes</p>
+      <strong>₹{% if scope == 'added' %}{{ added_totals.net_income|floatformat:0 }}{% else %}{{ all_totals.net_income|floatformat:0 }}{% endif %}</strong>
+      <small>Balance due: ₹{% if scope == 'added' %}{{ added_totals.balance_due|floatformat:0 }}{% else %}{{ all_totals.balance_due|floatformat:0 }}{% endif %}</small>
+    </div>
+  </article>
+</section>
+
+<section class="provider-panel admin-section-panel">
+  <div class="provider-panel-heading">
+    <h2><span>♧</span>Providers Added by You</h2>
+    <form class="provider-material-filters admin-inline-filters" method="get" action="{% url 'material_admin:providers' %}">
+      <input type="hidden" name="q" value="{{ search_query }}">
+      <input type="hidden" name="scope" value="{{ scope }}">
+      <label>
+        <span class="sr-only">Filter by status</span>
+        <select name="status" aria-label="Filter by account status">
+          <option value="">All account statuses</option>
+          <option value="active" {% if selected_status == "active" %}selected{% endif %}>Active</option>
+          <option value="inactive" {% if selected_status == "inactive" %}selected{% endif %}>Inactive</option>
+        </select>
+      </label>
+      <button type="submit">Filter</button>
+      {% if search_query or selected_status %}
+        <a href="{% url 'material_admin:providers' %}?scope={{ scope }}">Clear</a>
+      {% endif %}
+    </form>
+  </div>
+
+  {% if added_rows %}
+    <div class="admin-provider-cards">
+      {% for row in added_rows %}
+        {% include "material_admin/_provider_card.html" with row=row show_toggle_active=True next_url=request.get_full_path %}
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="provider-material-empty">
+      <span class="empty-icon" aria-hidden="true">♧</span>
+      <p>{% if search_query or selected_status %}No added providers match these filters.{% else %}You haven't added any material providers yet. Click "+ Add Material Provider" to onboard one.{% endif %}</p>
+    </div>
+  {% endif %}
+</section>
+
+{% if scope == 'all' and other_rows %}
+  <section class="provider-panel admin-section-panel">
+    <div class="provider-panel-heading">
+      <h2><span>▤</span>Other Platform Material Providers</h2>
+      <span class="provider-period">{{ other_rows|length }} providers</span>
+    </div>
+    <div class="admin-provider-cards">
+      {% for row in other_rows %}
+        {% include "material_admin/_provider_card.html" with row=row show_toggle_active=True next_url=request.get_full_path %}
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+{% endblock %}

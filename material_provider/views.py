@@ -185,7 +185,8 @@ def dashboard(request):
             Q(title__icontains=query) | Q(subject__icontains=query)
         )
     purchases = Purchase.objects.filter(
-        material__provider=request.user
+        material__provider=request.user,
+        payment_status="completed",
     ).select_related("student", "material")
     totals = purchases.aggregate(
         earnings=Sum("price_at_purchase"),

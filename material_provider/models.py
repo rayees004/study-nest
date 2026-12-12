@@ -3,12 +3,14 @@ from decimal import Decimal
 from django.conf import settings
 from django.core.validators import MaxValueValidator
 from django.db import models
+from django.utils import timezone
 
 
 class MaterialProviderProfile(models.Model):
     USER_TYPES = [
         ("student", "Student"),
         ("material_provider", "Material Provider"),
+        ("material_admin", "Material Admin"),
     ]
 
     user = models.OneToOneField(
@@ -21,6 +23,22 @@ class MaterialProviderProfile(models.Model):
         choices=USER_TYPES,
         default="student",
     )
+    added_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="added_provider_profiles",
+    )
+    phone = models.CharField(max_length=30, blank=True)
+    specialization = models.CharField(max_length=120, blank=True)
+    payout_details = models.CharField(max_length=255, blank=True)
+    commission_rate = models.PositiveSmallIntegerField(
+        default=0,
+        validators=[MaxValueValidator(100)],
+    )
+    provided_details = models.TextField(blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
 
     def __str__(self):
         return f"{self.user} · {self.get_user_type_display()}"
@@ -81,6 +99,12 @@ class StudyMaterial(models.Model):
 
 
 class Purchase(models.Model):
+    PAYMENT_STATUSES = [
+        ("completed", "Completed"),
+        ("pending", "Pending"),
+        ("refunded", "Refunded"),
+    ]
+
     student = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -92,6 +116,11 @@ class Purchase(models.Model):
         related_name="purchases",
     )
     price_at_purchase = models.DecimalField(max_digits=8, decimal_places=2)
+    payment_status = models.CharField(
+        max_length=20,
+        choices=PAYMENT_STATUSES,
+        default="completed",
+    )
     purchased_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -105,3 +134,51 @@ class Purchase(models.Model):
 
     def __str__(self):
         return f"{self.student} · {self.material}"
+
+
+class ProviderPayout(models.Model):
+    STATUS_CHOICES = [
+        ("pending", "Pending"),
+        ("paid", "Paid"),
+        ("cancelled", "Cancelled"),
+    ]
+    PAYMENT_METHODS = [
+        ("bank_transfer", "Bank Transfer"),
+        ("upi", "UPI"),
+        ("cash", "Cash"),
+        ("other", "Other"),
+    ]
+
+    provider = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="provider_payouts",
+    )
+    handled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="handled_provider_payouts",
+    )
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    payment_method = models.CharField(
+        max_length=24,
+        choices=PAYMENT_METHODS,
+        default="bank_transfer",
+    )
+    reference_id = models.CharField(max_length=120, blank=True)
+    notes = models.TextField(blank=True)
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default="paid",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.provider} · ₹{self.amount} ({self.get_status_display()})"

@@ -1,0 +1,80 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eef9f0">
+  <title>{% block title %}Material Admin — StudyNest{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/site.css' %}">
+</head>
+<body class="provider-body admin-body">
+  <div class="provider-layout">
+    <aside class="provider-sidebar admin-sidebar">
+      <a class="provider-brand" href="{% url 'material_admin:dashboard' %}">
+        <span class="provider-brand-mark admin-brand-mark" aria-hidden="true">★</span>
+        <span><strong>Study Nest</strong><small>Material Admin</small></span>
+      </a>
+      <nav class="provider-nav" aria-label="Material admin navigation">
+        <a class="{% if active_nav == 'dashboard' %}active{% endif %}" href="{% url 'material_admin:dashboard' %}" {% if active_nav == 'dashboard' %}aria-current="page"{% endif %}>
+          <span>⌂</span>Dashboard{% if active_nav == 'dashboard' %} <b>›</b>{% endif %}
+        </a>
+        <a class="{% if active_nav == 'providers' %}active{% endif %}" href="{% url 'material_admin:providers' %}" {% if active_nav == 'providers' %}aria-current="page"{% endif %}>
+          <span>♧</span>Providers{% if active_nav == 'providers' %} <b>›</b>{% endif %}
+        </a>
+        <a class="{% if active_nav == 'materials' %}active{% endif %}" href="{% url 'material_admin:materials' %}" {% if active_nav == 'materials' %}aria-current="page"{% endif %}>
+          <span>▤</span>Materials{% if active_nav == 'materials' %} <b>›</b>{% endif %}
+        </a>
+        <a class="{% if active_nav == 'payments' %}active{% endif %}" href="{% url 'material_admin:payments' %}" {% if active_nav == 'payments' %}aria-current="page"{% endif %}>
+          <span>▣</span>Payments{% if pending_payouts_count %}<b class="nav-count-pill">{{ pending_payouts_count }}</b>{% elif active_nav == 'payments' %} <b>›</b>{% endif %}
+        </a>
+        <a class="{% if active_nav == 'details' %}active{% endif %}" href="{% url 'material_admin:admin_details' %}" {% if active_nav == 'details' %}aria-current="page"{% endif %}>
+          <span>✎</span>Admin Details{% if active_nav == 'details' %} <b>›</b>{% endif %}
+        </a>
+        <a href="{% url 'public:catalog' %}">
+          <span>↗</span>Student Catalog
+        </a>
+      </nav>
+      <div class="provider-sidebar-bottom">
+        <div class="provider-sidebar-art" aria-hidden="true"><span>🏛️</span><i>✦</i></div>
+        <p>Manage providers, payouts<br>and study materials</p>
+        <form method="post" action="{% url 'public:logout' %}">
+          {% csrf_token %}
+          <button type="submit"><span>⇥</span>Logout</button>
+        </form>
+      </div>
+    </aside>
+
+    <main class="provider-main">
+      <header class="provider-topbar">
+        {% block topbar_search %}
+          <form class="provider-search" method="get" action="{% url 'material_admin:dashboard' %}">
+            <span aria-hidden="true">⌕</span>
+            <label class="sr-only" for="admin-search">Search providers or materials</label>
+            <input id="admin-search" type="search" name="q" value="{{ search_query|default:'' }}" placeholder="Search providers, materials...">
+          </form>
+        {% endblock %}
+        <div class="provider-user">
+          <a class="admin-quick-link" href="{% url 'material_admin:add_provider' %}">+ Add Provider</a>
+          <span class="provider-avatar admin-avatar" aria-hidden="true">{{ admin_name|first|upper }}</span>
+          <span><strong>{{ admin_name }}</strong><small>Material Admin</small></span>
+        </div>
+      </header>
+
+      {% if messages %}
+        <div class="provider-messages" aria-live="polite">
+          {% for message in messages %}
+            <p class="notice notice-{{ message.tags }}">{{ message }}</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

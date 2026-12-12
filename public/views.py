@@ -19,10 +19,16 @@ from material_provider.models import (
 )
 
 
+PUBLIC_USER_TYPES = [
+    ("student", "Student"),
+    ("material_provider", "Material Provider"),
+]
+
+
 class StudyNestUserCreationForm(UserCreationForm):
     user_type = forms.ChoiceField(
         label="I want to join as",
-        choices=MaterialProviderProfile.USER_TYPES,
+        choices=PUBLIC_USER_TYPES,
         initial="student",
         required=False,
     )
@@ -46,6 +52,10 @@ class StudyNestLoginView(LoginView):
         if redirect_to:
             return redirect_to
         profile = getattr(self.request.user, "provider_profile", None)
+        if profile and profile.user_type == "material_admin":
+            return reverse("material_admin:dashboard")
+        if self.request.user.is_superuser and not profile:
+            return reverse("material_admin:dashboard")
         if profile and profile.user_type == "material_provider":
             return reverse("material_provider:dashboard")
         return reverse("public:catalog")
@@ -60,9 +70,9 @@ def material_catalog(request):
     purchased_ids = set()
     if request.user.is_authenticated:
         purchased_ids = set(
-            Purchase.objects.filter(student=request.user).values_list(
-                "material_id", flat=True
-            )
+            Purchase.objects.filter(student=request.user)
+            .exclude(payment_status="refunded")
+            .values_list("material_id", flat=True)
         )
 
     if collection == "purchased":
@@ -108,9 +118,11 @@ def material_detail(request, material_id):
     material = get_object_or_404(
         StudyMaterial, pk=material_id, is_published=True
     )
-    purchased = request.user.is_authenticated and Purchase.objects.filter(
-        student=request.user, material=material
-    ).exists()
+    purchased = request.user.is_authenticated and (
+        Purchase.objects.filter(student=request.user, material=material)
+        .exclude(payment_status="refunded")
+        .exists()
+    )
     return render(
         request,
         "public/material_detail.html",
@@ -124,11 +136,16 @@ def purchase_material(request, material_id):
     material = get_object_or_404(
         StudyMaterial, pk=material_id, is_published=True
     )
-    _, created = Purchase.objects.get_or_create(
+    purchase, created = Purchase.objects.get_or_create(
         student=request.user,
         material=material,
         defaults={"price_at_purchase": material.sale_price},
     )
+    if not created and purchase.payment_status == "refunded":
+        purchase.payment_status = "completed"
+        purchase.price_at_purchase = material.sale_price
+        purchase.save(update_fields=["payment_status", "price_at_purchase"])
+        created = True
     if created:
         messages.success(
             request,
@@ -143,6 +160,7 @@ def purchase_material(request, material_id):
 def student_library(request):
     purchases = (
         Purchase.objects.filter(student=request.user, material__is_published=True)
+        .exclude(payment_status="refunded")
         .select_related("material")
     )
     return render(request, "public/library.html", {"purchases": purchases})
@@ -153,9 +171,11 @@ def download_material(request, material_id):
     material = get_object_or_404(
         StudyMaterial, pk=material_id, is_published=True
     )
-    has_purchase = Purchase.objects.filter(
-        student=request.user, material=material
-    ).exists()
+    has_purchase = (
+        Purchase.objects.filter(student=request.user, material=material)
+        .exclude(payment_status="refunded")
+        .exists()
+    )
     if not has_purchase or not material.notes_file:
         raise Http404("Study notes are not available.")
     return FileResponse(
@@ -167,9 +187,12 @@ def download_material(request, material_id):
 
 def register_student(request):
     if request.user.is_authenticated:
-        if getattr(request.user, "provider_profile", None) and (
-            request.user.provider_profile.user_type == "material_provider"
-        ):
+        profile = getattr(request.user, "provider_profile", None)
+        if profile and profile.user_type == "material_admin":
+            return redirect("material_admin:dashboard")
+        if request.user.is_superuser and not profile:
+            return redirect("material_admin:dashboard")
+        if profile and profile.user_type == "material_provider":
             return redirect("material_provider:dashboard")
         return redirect("public:catalog")
 

@@ -1,0 +1,150 @@
+{% extends "material_admin/base.html" %}
+
+{% block title %}Study Materials — Material Admin{% endblock %}
+
+{% block topbar_search %}
+  <form class="provider-search" method="get" action="{% url 'material_admin:materials' %}">
+    <span aria-hidden="true">⌕</span>
+    <label class="sr-only" for="admin-materials-search">Search materials</label>
+    <input id="admin-materials-search" type="search" name="q" value="{{ search_query }}" placeholder="Search materials, subjects, or providers...">
+    <input type="hidden" name="scope" value="{{ scope }}">
+    <input type="hidden" name="provider" value="{{ selected_provider }}">
+    <input type="hidden" name="category" value="{{ selected_category }}">
+    <input type="hidden" name="status" value="{{ selected_status }}">
+  </form>
+{% endblock %}
+
+{% block content %}
+<section class="provider-welcome">
+  <div>
+    <h1>Study Materials</h1>
+    <p>Inspect all uploaded study materials, sales performance, and provider attributions.</p>
+  </div>
+  <div class="admin-welcome-actions">
+    <div class="collection-switch" aria-label="Material scope">
+      <a class="{% if scope == 'all' %}active{% endif %}" href="{% url 'material_admin:materials' %}?scope=all{% if search_query %}&q={{ search_query|urlencode }}{% endif %}">All Materials</a>
+      <a class="{% if scope == 'added' %}active{% endif %}" href="{% url 'material_admin:materials' %}?scope=added{% if search_query %}&q={{ search_query|urlencode }}{% endif %}">Added Providers' Materials</a>
+    </div>
+    <a class="provider-add-button" href="{% url 'material_admin:add_material' %}">+ Add Material</a>
+  </div>
+</section>
+
+<section class="provider-panel provider-materials-panel">
+  <div class="provider-panel-heading">
+    <h2><span>▤</span>Materials Catalog ({{ materials_count }})</h2>
+    <span class="provider-period">{{ total_material_sales }} sales · ₹{{ total_material_revenue|floatformat:0 }} revenue</span>
+  </div>
+
+  <form class="provider-material-filters" method="get" action="{% url 'material_admin:materials' %}">
+    <input type="hidden" name="q" value="{{ search_query }}">
+    <input type="hidden" name="scope" value="{{ scope }}">
+    <label>
+      <span class="sr-only">Filter by provider</span>
+      <select name="provider" aria-label="Filter by provider">
+        <option value="">All providers</option>
+        {% for provider in providers_list %}
+          <option value="{{ provider.id }}" {% if selected_provider == provider.id|stringformat:"s" %}selected{% endif %}>
+            {{ provider.get_full_name|default:provider.username }} (@{{ provider.username }})
+          </option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      <span class="sr-only">Filter by category</span>
+      <select name="category" aria-label="Filter by category">
+        <option value="">All categories</option>
+        {% for item in categories %}
+          <option value="{{ item }}" {% if selected_category == item %}selected{% endif %}>{{ item }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      <span class="sr-only">Filter by publish status</span>
+      <select name="status" aria-label="Filter by publish status">
+        <option value="">All statuses</option>
+        <option value="published" {% if selected_status == "published" %}selected{% endif %}>Published</option>
+        <option value="unpublished" {% if selected_status == "unpublished" %}selected{% endif %}>Unpublished</option>
+      </select>
+    </label>
+    <button type="submit">Filter materials</button>
+    {% if search_query or selected_provider or selected_category or selected_status or scope == 'added' %}
+      <a href="{% url 'material_admin:materials' %}">Clear filters</a>
+    {% endif %}
+  </form>
+
+  {% if materials_list %}
+    <div class="provider-material-grid">
+      {% for material in materials_list %}
+        <article class="provider-material-card">
+          <div class="provider-material-cover">
+            {% if material.cover_image_file %}
+              <img src="{{ material.cover_image_file.url }}" alt="{{ material.title }} cover">
+            {% elif material.cover_image %}
+              <img src="{{ material.cover_image }}" alt="{{ material.title }} cover">
+            {% else %}
+              <div class="provider-cover-placeholder">
+                <span class="placeholder-icon" aria-hidden="true">📚</span>
+                <span class="placeholder-subject">{{ material.subject }}</span>
+              </div>
+            {% endif %}
+            {% if material.offer_percentage %}<span class="offer-pill">{{ material.offer_percentage }}% OFF</span>{% endif %}
+            <span class="provider-material-status {% if not material.is_published %}is-unpublished{% endif %}">
+              <span class="status-dot" aria-hidden="true"></span>{% if material.is_published %}Published{% else %}Unpublished{% endif %}
+            </span>
+          </div>
+          <div class="provider-material-card-content">
+            <div class="card-meta">
+              <span class="meta-subject">{{ material.subject }}</span>
+              <span class="meta-dot" aria-hidden="true">·</span>
+              <span class="meta-class">{{ material.class_level }}</span>
+            </div>
+            <h3 title="{{ material.title }}">{{ material.title }}</h3>
+            <p class="provider-material-description" title="{{ material.description }}">{{ material.description|truncatewords:18 }}</p>
+            <div class="admin-card-provider-row">
+              {% if material.provider %}
+                <span>
+                  By:
+                  {% if material.provider.provider_profile.user_type == 'material_provider' %}
+                    <a class="provider-link-inline" href="{% url 'material_admin:provider_detail' material.provider.id %}">{{ material.provider.get_full_name|default:material.provider.username }}</a>
+                    {% if material.provider.provider_profile.added_by_id == request.user.id %}
+                      <em class="mini-added-tag">Added by you</em>
+                    {% endif %}
+                  {% elif material.provider_id == request.user.id %}
+                    <a class="provider-link-inline" href="{% url 'material_admin:admin_details' %}">{{ material.provider.get_full_name|default:material.provider.username }} (Admin)</a>
+                  {% else %}
+                    <strong>{{ material.provider.get_full_name|default:material.provider.username }}</strong>
+                  {% endif %}
+                </span>
+              {% else %}
+                <span>By: <strong>Platform</strong></span>
+              {% endif %}
+              <span class="sales-chip">{{ material.sales_count }} sales · ₹{{ material.gross_revenue|floatformat:0 }}</span>
+            </div>
+            <div class="provider-material-price">
+              {% if material.offer_percentage %}<del>₹{{ material.price|floatformat:0 }}</del>{% endif %}
+              <strong>₹{{ material.sale_price|floatformat:0 }}</strong>
+            </div>
+            <div class="provider-material-actions">
+              <a class="provider-btn-edit" href="{% url 'material_admin:edit_material' material.id %}">
+                <span aria-hidden="true">✎</span> Edit material
+              </a>
+              <form method="post" action="{% url 'material_admin:toggle_material_published' material.id %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button type="submit" class="provider-btn-toggle {% if material.is_published %}btn-unpublish{% else %}btn-publish{% endif %}">
+                  {% if material.is_published %}Unpublish{% else %}Publish{% endif %}
+                </button>
+              </form>
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="provider-material-empty">
+      <span class="empty-icon" aria-hidden="true">▤</span>
+      <p>No materials match these filters yet.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

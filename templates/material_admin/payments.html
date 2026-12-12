@@ -1,0 +1,303 @@
+{% extends "material_admin/base.html" %}
+
+{% block title %}Payments Handling — Material Admin{% endblock %}
+
+{% block content %}
+<section class="provider-welcome">
+  <div>
+    <h1>Materials &amp; Provider Payments</h1>
+    <p>Handle material provider payouts, settle due balances, and monitor student order payments.</p>
+  </div>
+  <div class="collection-switch" aria-label="Payments scope">
+    <a class="{% if scope == 'all' %}active{% endif %}" href="{% url 'material_admin:payments' %}?scope=all">All Providers</a>
+    <a class="{% if scope == 'added' %}active{% endif %}" href="{% url 'material_admin:payments' %}?scope=added">Added Providers Only</a>
+  </div>
+</section>
+
+<section class="provider-stats" aria-label="Payment totals">
+  <article class="provider-stat">
+    <span class="stat-icon">🛒</span>
+    <div>
+      <p>Gross Material Sales</p>
+      <strong>₹{{ summary_totals.gross_sales|floatformat:0 }}</strong>
+      <small>{{ summary_totals.sales_count }} completed orders</small>
+    </div>
+  </article>
+  <article class="provider-stat">
+    <span class="stat-icon">₹</span>
+    <div>
+      <p>Net Provider Incomes</p>
+      <strong>₹{{ summary_totals.net_income|floatformat:0 }}</strong>
+      <small>Platform commission: ₹{{ summary_totals.commission_amount|floatformat:0 }}</small>
+    </div>
+  </article>
+  <article class="provider-stat">
+    <span class="stat-icon">✓</span>
+    <div>
+      <p>Total Paid Out</p>
+      <strong>₹{{ summary_totals.paid_out|floatformat:0 }}</strong>
+      <small>Pending scheduled: ₹{{ summary_totals.pending_payouts|floatformat:0 }}</small>
+    </div>
+  </article>
+  <article class="provider-stat">
+    <span class="stat-icon">▣</span>
+    <div>
+      <p>Remaining Balance Due</p>
+      <strong>₹{{ summary_totals.balance_due|floatformat:0 }}</strong>
+      <small>Across {{ summary_totals.providers_count }} providers</small>
+    </div>
+  </article>
+</section>
+
+<section class="provider-content-grid admin-payments-grid">
+  <article class="provider-panel">
+    <div class="provider-panel-heading">
+      <h2><span>▣</span>Record Provider Payout</h2>
+    </div>
+    <form method="post" class="admin-compact-form" id="record-payout-form">
+      {% csrf_token %}
+      {% for field in payout_form %}
+        <div class="form-group">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}<div class="field-error">{{ field.errors }}</div>{% endif %}
+        </div>
+      {% endfor %}
+      <button type="submit" class="button button-primary admin-full-btn">Submit Payout →</button>
+    </form>
+  </article>
+
+  <article class="provider-panel">
+    <div class="provider-panel-heading">
+      <h2><span>♧</span>Provider Payout Balances</h2>
+      <span class="provider-period">{{ provider_rows|length }} providers</span>
+    </div>
+    {% if provider_rows %}
+      <div class="provider-material-table-wrap">
+        <table class="provider-material-table admin-table">
+          <thead>
+            <tr>
+              <th>Provider</th>
+              <th>Sales</th>
+              <th>Income</th>
+              <th>Paid</th>
+              <th>Balance Due</th>
+              <th>Payout Account</th>
+              <th>Quick Pay</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in provider_rows %}
+              <tr>
+                <td>
+                  <a class="provider-material-name" href="{% url 'material_admin:provider_detail' row.user.id %}">{{ row.display_name }}</a>
+                  {% if row.is_added_by_me %}<span class="mini-added-tag">Added by you</span>{% endif %}
+                  <div class="table-subtext">{{ row.commission_rate }}% fee</div>
+                </td>
+                <td>₹{{ row.gross_sales|floatformat:0 }} ({{ row.sales_count }})</td>
+                <td><strong class="text-income">₹{{ row.net_income|floatformat:0 }}</strong></td>
+                <td>₹{{ row.paid_out|floatformat:0 }}</td>
+                <td><strong>₹{{ row.balance_due|floatformat:0 }}</strong></td>
+                <td class="table-details-cell">{{ row.profile.payout_details|default:"Not provided"|truncatechars:32 }}</td>
+                <td>
+                  <button
+                    type="button"
+                    class="provider-btn-toggle btn-publish js-quick-pay"
+                    data-provider="{{ row.user.id }}"
+                    data-amount="{{ row.balance_due }}"
+                  >
+                    {% if row.balance_due > 0 %}Pay Due{% else %}Pay{% endif %}
+                  </button>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="provider-material-empty"><p>No providers available in this scope.</p></div>
+    {% endif %}
+  </article>
+</section>
+
+<section class="provider-panel admin-section-panel">
+  <div class="provider-panel-heading">
+    <h2><span>▥</span>Provider Payout History</h2>
+    <form class="provider-material-filters admin-inline-filters" method="get" action="{% url 'material_admin:payments' %}">
+      <input type="hidden" name="scope" value="{{ scope }}">
+      <input type="hidden" name="order_status" value="{{ selected_order_status }}">
+      <label>
+        <span class="sr-only">Filter payouts by provider</span>
+        <select name="provider" aria-label="Filter by provider">
+          <option value="">All providers</option>
+          {% for provider in providers_list %}
+            <option value="{{ provider.id }}" {% if selected_provider == provider.id|stringformat:"s" %}selected{% endif %}>{{ provider.get_full_name|default:provider.username }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        <span class="sr-only">Filter payouts by status</span>
+        <select name="payout_status" aria-label="Filter by payout status">
+          <option value="">All payout statuses</option>
+          <option value="pending" {% if selected_payout_status == "pending" %}selected{% endif %}>Pending</option>
+          <option value="paid" {% if selected_payout_status == "paid" %}selected{% endif %}>Paid</option>
+          <option value="cancelled" {% if selected_payout_status == "cancelled" %}selected{% endif %}>Cancelled</option>
+        </select>
+      </label>
+      <button type="submit">Apply</button>
+    </form>
+  </div>
+
+  {% if payouts %}
+    <div class="provider-material-table-wrap">
+      <table class="provider-material-table admin-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Date</th>
+            <th>Provider</th>
+            <th>Method &amp; Ref</th>
+            <th>Handled By</th>
+            <th>Notes</th>
+            <th>Amount</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for payout in payouts %}
+            <tr>
+              <td>#{{ payout.pk }}</td>
+              <td>{{ payout.created_at|date:"M j, Y" }}</td>
+              <td>
+                <a class="provider-material-name" href="{% url 'material_admin:provider_detail' payout.provider.id %}">{{ payout.provider.get_full_name|default:payout.provider.username }}</a>
+              </td>
+              <td>
+                {{ payout.get_payment_method_display }}
+                {% if payout.reference_id %}<div class="table-subtext">Ref: {{ payout.reference_id }}</div>{% endif %}
+              </td>
+              <td>{% if payout.handled_by %}{{ payout.handled_by.username }}{% else %}—{% endif %}</td>
+              <td class="table-details-cell">{{ payout.notes|default:"—"|truncatechars:40 }}</td>
+              <td><strong>₹{{ payout.amount|floatformat:2 }}</strong></td>
+              <td><span class="status-pill status-{{ payout.status }}">{{ payout.get_status_display }}</span></td>
+              <td>
+                {% if payout.status == "pending" %}
+                  <div class="table-actions">
+                    <form method="post" action="{% url 'material_admin:update_payout_status' payout.id %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="status" value="paid">
+                      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                      <button type="submit" class="provider-btn-toggle btn-publish">Mark Paid</button>
+                    </form>
+                    <form method="post" action="{% url 'material_admin:update_payout_status' payout.id %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="status" value="cancelled">
+                      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                      <button type="submit" class="provider-btn-toggle btn-unpublish">Cancel</button>
+                    </form>
+                  </div>
+                {% else %}
+                  <span class="table-subtext">{% if payout.paid_at %}Paid {{ payout.paid_at|date:"M j" }}{% else %}Closed{% endif %}</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="provider-material-empty"><p>No payouts recorded yet.</p></div>
+  {% endif %}
+</section>
+
+<section class="provider-panel admin-section-panel">
+  <div class="provider-panel-heading">
+    <h2><span>🛒</span>Student Material Purchase Payments</h2>
+    <form class="provider-material-filters admin-inline-filters" method="get" action="{% url 'material_admin:payments' %}">
+      <input type="hidden" name="scope" value="{{ scope }}">
+      <input type="hidden" name="provider" value="{{ selected_provider }}">
+      <input type="hidden" name="payout_status" value="{{ selected_payout_status }}">
+      <label>
+        <span class="sr-only">Filter orders by payment status</span>
+        <select name="order_status" aria-label="Filter orders by payment status">
+          <option value="">All order payments</option>
+          <option value="completed" {% if selected_order_status == "completed" %}selected{% endif %}>Completed</option>
+          <option value="pending" {% if selected_order_status == "pending" %}selected{% endif %}>Pending</option>
+          <option value="refunded" {% if selected_order_status == "refunded" %}selected{% endif %}>Refunded</option>
+        </select>
+      </label>
+      <button type="submit">Apply</button>
+    </form>
+  </div>
+
+  {% if orders %}
+    <div class="provider-material-table-wrap">
+      <table class="provider-material-table admin-table">
+        <thead>
+          <tr>
+            <th>Order</th>
+            <th>Student</th>
+            <th>Material</th>
+            <th>Provider</th>
+            <th>Date</th>
+            <th>Amount</th>
+            <th>Status</th>
+            <th>Update Payment</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for order in orders %}
+            <tr>
+              <td>#{{ order.pk }}</td>
+              <td>{{ order.student.username }}</td>
+              <td class="provider-material-name">{{ order.material.title }}</td>
+              <td>{% if order.material.provider %}{{ order.material.provider.get_full_name|default:order.material.provider.username }}{% else %}Platform{% endif %}</td>
+              <td>{{ order.purchased_at|date:"M j, Y" }}</td>
+              <td><strong>₹{{ order.price_at_purchase|floatformat:2 }}</strong></td>
+              <td><span class="status-pill status-{{ order.payment_status }}">{{ order.get_payment_status_display }}</span></td>
+              <td>
+                <form method="post" action="{% url 'material_admin:update_order_payment_status' order.id %}" class="inline-status-form">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <select name="payment_status" aria-label="Order #{{ order.pk }} payment status">
+                    <option value="completed" {% if order.payment_status == "completed" %}selected{% endif %}>Completed</option>
+                    <option value="pending" {% if order.payment_status == "pending" %}selected{% endif %}>Pending</option>
+                    <option value="refunded" {% if order.payment_status == "refunded" %}selected{% endif %}>Refunded</option>
+                  </select>
+                  <button type="submit" class="provider-btn-edit">Update</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="provider-material-empty"><p>No student material purchases found for this filter.</p></div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const providerSelect = document.getElementById("id_provider");
+  const amountInput = document.getElementById("id_amount");
+  document.querySelectorAll(".js-quick-pay").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      if (providerSelect) providerSelect.value = this.dataset.provider;
+      if (amountInput) {
+        const due = parseFloat(this.dataset.amount || "0");
+        amountInput.value = due > 0 ? this.dataset.amount : "";
+        amountInput.focus();
+      }
+      document.getElementById("record-payout-form").scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  });
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const preselectedProvider = urlParams.get("provider");
+  if (preselectedProvider && providerSelect && !providerSelect.value) {
+    providerSelect.value = preselectedProvider;
+  }
+</script>
+{% endblock %}

@@ -21,6 +21,12 @@
         <a href="{% url 'public:catalog' %}">Explore notes</a>
         {% if user.is_authenticated %}
           <a href="{% url 'public:library' %}">My library</a>
+          {% if user.provider_profile.user_type == 'material_admin' or user.is_superuser %}
+            <a href="{% url 'material_admin:dashboard' %}">Material admin</a>
+          {% endif %}
+          {% if user.provider_profile.user_type == 'material_provider' %}
+            <a href="{% url 'material_provider:dashboard' %}">Provider portal</a>
+          {% endif %}
         {% endif %}
       </nav>
       <div class="nav-actions">

@@ -1,0 +1,100 @@
+{% extends "material_admin/base.html" %}
+
+{% block title %}Material Admin Dashboard — StudyNest{% endblock %}
+
+{% block content %}
+<section class="provider-welcome">
+  <div>
+    <h1>Welcome back, {{ admin_name }}!</h1>
+    <p>Monitor material providers, sales overview, incomes, and recent payouts.</p>
+  </div>
+  <div class="admin-welcome-actions">
+    <span class="provider-date">▦ &nbsp;{{ date_range }}</span>
+    <a class="provider-add-button" href="{% url 'material_admin:add_provider' %}">+ Add Material Provider</a>
+  </div>
+</section>
+
+<section class="provider-stats" aria-label="Material admin statistics">
+  <article class="provider-stat">
+    <span class="stat-icon">♧</span>
+    <div>
+      <p>Material Providers</p>
+      <strong>{{ all_totals.providers_count }}</strong>
+      <small>{{ added_totals.providers_count }} added by you</small>
+    </div>
+  </article>
+  <article class="provider-stat">
+    <span class="stat-icon">₹</span>
+    <div>
+      <p>Providers' Total Income</p>
+      <strong>₹{{ all_totals.net_income|floatformat:0 }}</strong>
+      <small>Added by you: ₹{{ added_totals.net_income|floatformat:0 }}</small>
+    </div>
+  </article>
+  <article class="provider-stat">
+    <span class="stat-icon">🛒</span>
+    <div>
+      <p>Total Material Sales</p>
+      <strong>₹{{ all_totals.gross_sales|floatformat:0 }}</strong>
+      <small>{{ all_totals.sales_count }} orders · {{ total_materials_count }} materials</small>
+    </div>
+  </article>
+  <article class="provider-stat">
+    <span class="stat-icon">▣</span>
+    <div>
+      <p>Pending Payouts Due</p>
+      <strong>₹{{ all_totals.balance_due|floatformat:0 }}</strong>
+      <small>₹{{ all_totals.paid_out|floatformat:0 }} settled across platform</small>
+    </div>
+  </article>
+</section>
+
+<section class="provider-content-grid">
+  <article class="provider-panel sales-panel">
+    <div class="provider-panel-heading">
+      <h2><span>▥</span>Sales Overview</h2>
+      <span class="provider-period">{{ chart_scope_label }}</span>
+    </div>
+    <div class="provider-chart">
+      <div class="chart-y-labels"><span>₹{{ chart_max_revenue|floatformat:0 }}</span><span>₹0</span></div>
+      <svg viewBox="0 0 520 170" role="img" aria-label="Weekly sales revenue for the last four weeks">
+        <defs>
+          <linearGradient id="admin-sales-fill" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stop-color="#078442" stop-opacity=".2"/>
+            <stop offset="100%" stop-color="#078442" stop-opacity=".01"/>
+          </linearGradient>
+        </defs>
+        <path class="chart-grid-line" d="M25 35H510 M25 82H510 M25 128H510"/>
+        <path d="{{ chart_area_path }}" fill="url(#admin-sales-fill)"/>
+        <path class="chart-line" d="{{ chart_path }}"/>
+        {% for point in sales_weeks %}
+          <circle class="chart-point" cx="{{ point.x }}" cy="{{ point.y }}" r="4"/>
+          <text class="chart-value" x="{{ point.x }}" y="153" text-anchor="middle">{{ point.label }}</text>
+        {% endfor %}
+      </svg>
+    </div>
+  </article>
+
+  <article class="provider-panel activity-panel">
+    <div class="provider-panel-heading">
+      <h2><span class="heading-spark">ϟ</span>Recent Sales &amp; Payouts</h2>
+      <a href="{% url 'material_admin:payments' %}">Handle payments <span aria-hidden="true">→</span></a>
+    </div>
+    {% for purchase in recent_purchases %}
+      <div class="provider-activity">
+        <span class="activity-icon">🛒</span>
+        <div>
+          <strong>{{ purchase.material.title }}</strong>
+          <small>
+            Buyer: {{ purchase.student.username }} · Provider:
+            {% if purchase.material.provider %}{{ purchase.material.provider.get_full_name|default:purchase.material.provider.username }}{% else %}Platform{% endif %}
+          </small>
+        </div>
+        <b>₹{{ purchase.price_at_purchase|floatformat:0 }}</b>
+      </div>
+    {% empty %}
+      <div class="provider-empty-activity"><span>✦</span><p>Material sales will appear here.</p></div>
+    {% endfor %}
+  </article>
+</section>
+{% endblock %}

@@ -1,0 +1,59 @@
+<article class="admin-provider-card">
+  <div class="admin-provider-card-top">
+    <div class="admin-provider-identity">
+      <span class="provider-avatar">{{ row.display_name|first|upper }}</span>
+      <div>
+        <h3><a href="{% url 'material_admin:provider_detail' row.user.id %}">{{ row.display_name }}</a></h3>
+        <p>@{{ row.user.username }}{% if row.user.email %} · {{ row.user.email }}{% endif %}</p>
+      </div>
+    </div>
+    <div class="admin-provider-badges">
+      {% if row.is_added_by_me %}
+        <span class="added-by-badge">Added by you</span>
+      {% elif row.profile.added_by %}
+        <span class="status-pill status-pending">Added by {{ row.profile.added_by.username }}</span>
+      {% else %}
+        <span class="status-pill status-pending">Platform Provider</span>
+      {% endif %}
+      <span class="provider-material-status {% if not row.user.is_active %}is-unpublished{% endif %}">
+        <span class="status-dot" aria-hidden="true"></span>{% if row.user.is_active %}Active{% else %}Inactive{% endif %}
+      </span>
+    </div>
+  </div>
+
+  <div class="admin-provider-meta">
+    <span><strong>Specialization:</strong> {{ row.profile.specialization|default:"General" }}</span>
+    <span><strong>Phone:</strong> {{ row.profile.phone|default:"Not provided" }}</span>
+    <span><strong>Payout Info:</strong> {{ row.profile.payout_details|default:"Not provided" }}</span>
+    <span><strong>Commission:</strong> {{ row.commission_rate }}%</span>
+  </div>
+
+  {% if row.profile.provided_details %}
+    <p class="admin-provider-notes"><strong>Provided details:</strong> {{ row.profile.provided_details|truncatechars:140 }}</p>
+  {% endif %}
+
+  <div class="admin-provider-metrics">
+    <div><small>Materials</small><strong>{{ row.materials_count }}</strong></div>
+    <div><small>Total Sales</small><strong>₹{{ row.gross_sales|floatformat:0 }} ({{ row.sales_count }})</strong></div>
+    <div><small>Provider Income</small><strong class="text-income">₹{{ row.net_income|floatformat:0 }}</strong></div>
+    <div><small>Paid / Due</small><strong>₹{{ row.paid_out|floatformat:0 }} / ₹{{ row.balance_due|floatformat:0 }}</strong></div>
+  </div>
+
+  <div class="provider-material-actions">
+    <div class="table-actions">
+      <a class="provider-btn-edit" href="{% url 'material_admin:provider_detail' row.user.id %}">View Details</a>
+      <a class="provider-btn-edit" href="{% url 'material_admin:edit_provider' row.user.id %}">✎ Edit</a>
+      <a class="provider-btn-edit" href="{% url 'material_admin:materials' %}?provider={{ row.user.id }}">Materials ({{ row.materials_count }})</a>
+      <a class="provider-btn-toggle btn-publish" href="{% url 'material_admin:payments' %}?provider={{ row.user.id }}">Payments</a>
+    </div>
+    {% if show_toggle_active %}
+      <form method="post" action="{% url 'material_admin:toggle_provider_active' row.user.id %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next_url }}">
+        <button type="submit" class="provider-btn-toggle {% if row.user.is_active %}btn-unpublish{% else %}btn-publish{% endif %}">
+          {% if row.user.is_active %}Deactivate{% else %}Activate{% endif %}
+        </button>
+      </form>
+    {% endif %}
+  </div>
+</article>
